@@ -1,0 +1,93 @@
+# ARTEX-Ultra — benchmark harness (cron nocturne)
+#
+# Extrait à copier dans .github/workflows/benchmark-nightly.yml
+# (l'extension .yml est volontairement évitée ici pour ne pas activer le workflow).
+#
+# Ce job :
+#   1. démarre ARTEX + PostgreSQL via docker compose (docker-compose.yml du repo),
+#   2. initialise le mot de passe admin via ARTEX_ADMIN_PASSWORD (première exécution),
+#   3. attend /api/health,
+#   4. lance benchmark/run.py en mode api sur tous les scénarios,
+#   5. uploade benchmark/results/ en artifact.
+#
+# Secrets requis (repository settings → Secrets and variables → Actions):
+#   ARTEX_PASSWORD : mot de passe admin ARTEX (initialisé au premier run du compose).
+
+name: benchmark-nightly
+
+on:
+  schedule:
+    - cron: "0 3 * * *" # chaque nuit 03:00 UTC
+  workflow_dispatch: {} # déclenchement manuel
+
+permissions:
+  contents: read
+
+concurrency:
+  group: benchmark-nightly
+  cancel-in-progress: false
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      ARTEX_BASE_URL: http://127.0.0.1:8787
+      POSTGRES_USER: artex
+      POSTGRES_PASSWORD: artex-bench
+      POSTGRES_DB: artex
+      ARTEX_ADMIN_PASSWORD: ${{ secrets.ARTEX_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Pre-pull target images
+        run: |
+          docker pull bkimminich/juice-shop:latest
+          docker pull vulnerables/dvwa:latest
+          docker pull webgoat/webgoat:latest
+          docker pull raesene/bwapp:latest
+
+      - name: Start ARTEX (compose)
+        run: |
+          docker compose up -d
+          for i in $(seq 1 60); do
+            if curl -fsS "$ARTEX_BASE_URL/api/health" >/dev/null 2>&1; then
+              echo "ARTEX up"; break
+            fi
+            sleep 5
+          done
+          curl -fsS "$ARTEX_BASE_URL/api/health"
+
+      - name: Wait for admin init
+        run: |
+          # ARTEX_ADMIN_PASSWORD est lu par le conteneur au démarrage: si c'est le
+          # premier run, il initialise le compte admin avec ce mot de passe.
+          # On vérifie /api/auth/status pour s'assurer que c'est fait.
+          for i in $(seq 1 60); do
+            if curl -fsS "$ARTEX_BASE_URL/api/auth/status" | grep -q '"initialized":true'; then
+              echo "admin initialized"; break
+            fi
+            sleep 5
+          done
+
+      - name: Run benchmark harness
+        run: |
+          python3 benchmark/run.py \
+            --base-url "$ARTEX_BASE_URL" \
+            --username ARTEX \
+            --password "$ARTEX_ADMIN_PASSWORD" \
+            --mode api
+
+      - name: Upload results artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: artex-benchmark-results
+          path: benchmark/results/
+          if-no-files-found: warn
+          retention-days: 90
