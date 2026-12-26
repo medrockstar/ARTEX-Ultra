@@ -1,0 +1,19 @@
+{
+  "report_base_url": "https://artex.example.com",
+  "jira": {
+    "base_url": "https://yourcompany.atlassian.net",
+    "project": "SEC",
+    "issue_type": "Bug",
+    "labels": ["artex", "security"]
+  },
+  "linear": {
+    "base_url": "https://api.linear.app",
+    "project": "<linear-team-uuid>",
+    "labels": []
+  },
+  "github": {
+    "base_url": "https://api.github.com",
+    "project": "owner/repo",
+    "labels": ["artex", "security"]
+  }
+}

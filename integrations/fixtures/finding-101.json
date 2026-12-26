@@ -1,0 +1,11 @@
+{
+  "id": "101",
+  "task_id": "7",
+  "vulnclass": "SQLi",
+  "severity": "critical",
+  "name": "SQL injection in /api/v1/users search",
+  "summary": "The `q` parameter of /api/v1/users is interpolated directly into a SQL query.",
+  "evidence": "GET /api/v1/users?q=' OR 1=1-- returned 1284 rows; time-based payload caused ~5s delay.",
+  "status": "pending",
+  "verified_at": ""
+}

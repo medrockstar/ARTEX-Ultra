@@ -1,0 +1,11 @@
+{
+  "id": "102",
+  "task_id": "7",
+  "vulnclass": "XSS",
+  "severity": "high",
+  "name": "Reflected XSS in /search results page",
+  "summary": "The `term` parameter is reflected without HTML encoding.",
+  "evidence": "GET /search?term=<svg/onload=alert(1)> renders the payload in the DOM.",
+  "status": "confirmed",
+  "verified_at": "2026-12-25T10:00:00Z"
+}

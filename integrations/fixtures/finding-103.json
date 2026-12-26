@@ -1,0 +1,11 @@
+{
+  "id": "103",
+  "task_id": "7",
+  "vulnclass": "InfoLeak",
+  "severity": "low",
+  "name": "Directory listing enabled on /backup",
+  "summary": "Web server exposes directory indexes on the /backup path.",
+  "evidence": "GET /backup/ returned an HTML index listing db_dump_2026.sql.",
+  "status": "resolved",
+  "verified_at": "2026-12-25T12:30:00Z"
+}
