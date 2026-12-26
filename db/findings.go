@@ -34,6 +34,13 @@ type DBFinding struct {
 	Report          string // 详细报告(Markdown);仅 GetFinding 填充,列表查询不带
 	CreatedAt       time.Time
 	TaskDescription string // populated via LEFT JOIN on tasks
+
+	// verify_finding (closed-loop verification): verified_at is set when the
+	// replays confirm the finding, disputed_at when the PoC no longer
+	// reproduces. verification_note carries the replay evidence.
+	VerifiedAt       *time.Time `json:"verified_at,omitempty"`
+	DisputedAt       *time.Time `json:"disputed_at,omitempty"`
+	VerificationNote string     `json:"verification_note,omitempty"`
 }
 
 // Finding triage states (findings.status).
@@ -633,13 +640,14 @@ func (d *DB) FindingStats() (*FindingStats, error) {
 func (d *DB) GetFinding(id int64) (*DBFinding, error) {
 	f := &DBFinding{}
 	var aidsJSON string
-	err := d.QueryRow(`SELECT `+findingSelectCols+`, COALESCE(f.report, '')
+	err := d.QueryRow(`SELECT `+findingSelectCols+`, COALESCE(f.report, ''), f.verified_at, f.disputed_at, f.verification_note
 		FROM findings f
 		LEFT JOIN tasks t ON f.task_id = t.id
 		WHERE f.id = $1`, id).Scan(
 		&f.ID, &f.TaskID, &f.NodeID, &f.VulnClass, &f.Name, &f.Severity,
 		&f.Summary, &f.Evidence, &f.Worker, &aidsJSON, &f.Status, &f.CreatedAt,
-		&f.TaskDescription, &f.EvidenceVersion, &f.ReportEvidenceVersion, &f.TrafficCount, &f.Report)
+		&f.TaskDescription, &f.EvidenceVersion, &f.ReportEvidenceVersion, &f.TrafficCount, &f.Report,
+		&f.VerifiedAt, &f.DisputedAt, &f.VerificationNote)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}

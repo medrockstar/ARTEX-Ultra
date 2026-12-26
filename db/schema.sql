@@ -1154,6 +1154,12 @@ CREATE TABLE IF NOT EXISTS finding_retests (
     started_at TIMESTAMPTZ,
     finished_at TIMESTAMPTZ
 );
+-- verify_finding（闭环复验）直接回填时间戳与结论，不改 status（处置状态仍由人工/平台流程管理）。
+ALTER TABLE findings ADD COLUMN IF NOT EXISTS verified_at        TIMESTAMPTZ;
+ALTER TABLE findings ADD COLUMN IF NOT EXISTS disputed_at        TIMESTAMPTZ;
+ALTER TABLE findings ADD COLUMN IF NOT EXISTS verification_note  TEXT NOT NULL DEFAULT '';
+-- TODO(report side): findings 的最终漏洞报告必须排除 disputed_at IS NOT NULL 的记录
+-- （ disputed=复验不通过/疑似误报）；本人/规划侧另行接线 report/ 模块。
 CREATE INDEX IF NOT EXISTS idx_finding_retests_history ON finding_retests(finding_id, id DESC);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_finding_retests_active ON finding_retests(finding_id)
     WHERE status IN ('pending','running');

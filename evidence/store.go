@@ -417,3 +417,22 @@ func (s *Store) RunGC(ctx context.Context) {
 		}
 	}
 }
+
+// Verify binds freshly verified traffic refs and records the closed-loop
+// verification verdict (verified_at / disputed_at + note) on one finding in the
+// SAME evidence transaction, so bindings and verdict land atomically.
+func (s *Store) Verify(ctx context.Context, findingID int64, confirmed bool, note string, refs []db.TrafficRef) error {
+	return s.DB.WithEvidenceTx(ctx, func(tx *sql.Tx) error {
+		if err := db.LockFindingEvidenceTx(tx, findingID, nil); err != nil {
+			return err
+		}
+		prepared, err := s.prepare(ctx, refs)
+		if err != nil {
+			return err
+		}
+		if err := db.AddFindingTrafficTx(tx, findingID, prepared); err != nil {
+			return err
+		}
+		return db.VerifyFindingTx(ctx, tx, findingID, 0, confirmed, note)
+	})
+}
