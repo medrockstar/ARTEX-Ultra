@@ -68,13 +68,99 @@ Tests : `report_localized_test.go` réécrit, tous verts (build en conteneur gol
 
 ## CHANTIERS EN COURS 🔄
 
-### 8. Veille de sécurité mondiale (threatwatch) — sous-agent actif
-Attendu : `arsenal/bin/cve-watch.py` (NVD 2.0 + CISA KEV + Exploit-DB RSS +
-GitHub advisories/search), cache incrémental `threatwatch/feed/`,
-`arsenal/bin/exploit-lookup.py` (capture du code source des PoC publics,
-jamais exécuté), `skills/threat-watch/SKILL.md` (collecte→triage→acquisition→
-analyse IA→plan d'exploitation conditionné RoE), cron quotidien + alerts.
-**À la livraison : vérifier rate limits NVD (5 req/30s sans clé), tester un run réel.**
+### 8ter. Vague 2 (sous-agents actifs)
+- **Cockpit temps réel** (amélioration #31) : web/ + server/cockpit.go — relancé (1er essai : erreur API, rien commité)
+- **Budget par engagement** (#44) : agent/ + db/
+- **API publique complète** (#35) : server/public_api.go + docs/api/README.md
+
+## CHANTIERS TERMINÉS (suite)
+
+### 8ter. Purple teaming automatisé — commit `7ea4155`
+`purple/purple_check.py` : 25 TTP embarquées (logsource Sysmon/auditd, commandes
+bénignes safety-checked), lookup MITRE CTI (cache `purple/data/attack.json`,
+--update), sonde SIEM optionnelle (env ARTEX_SIEM_ELASTIC_URL/SPLUNK, sinon
+`detected: null` = inconnu ≠ non-détecté), génération de règle **Sigma** candidate,
+`purple/report.json` {ttp, executed, detected, detection_gap}.
+`skills/purple-team/SKILL.md` : 5 phases, RoE obligatoire, zéro destructivité.
+`purple/sigma-scaffold.py` : validateur Sigma sans lib yaml.
+Tests : py_compile + --list-ttps (25 TTP) + règle T1078.003 validée.
+
+### 8quinquies. Fusion Metasploit/Exploit-DB — commit `638e18d`
+timeout 120s + fallback grep modules ; online files_exploits.csv cache 7j
+`arsenal/cache/`), sortie JSON {msf_modules, edb_ids, recommended, check_cmd}.
+`skills/exploit-lookup/SKILL.md` : check bénin obligatoire avant exploitation,
+RoE + verify_finding. Self-test parsing OK sur fixture msfconsole mockée.
+
+### 8sexies. Ré-exécution ciblée (diff d'inventaire) — commit `445dd62`
+`toolsops/snapshot.py` (dump assets via docker exec psql, clé d'identité stable
+par type, --task-id), `toolsops/diff-inventory.py` (added/removed/changed,
+mode --plan = liste de cibles à retester), `skills/retest-diff/SKILL.md`
+(snapshot → diff → checks ciblés httpx/nuclei → report_finding).
+Pas de migration DB nécessaire. Tests : 5 tests fixtures OK (1 added,
+1 removed, 1 changed 200→403, plan = 2 cibles).
+
+### 8septies. Intégrations ticketing — commit `ce93dff`
+`integrations/ticketing.py` : lecture findings DB (docker exec psql, filtres
+--task-id/--severity-min/--only-verified), 3 adapters Jira REST v3 / Linear
+GraphQL / GitHub Issues REST (auth ARTEX_TICKET_TOKEN, jamais en dur).
+Dédup `ticket-map.json` + sync statut (confirmed→In Progress, resolved→Done).
+Ticket = [SEV] name + summary + evidence + reco + lien rapport.
+`--dry-run` avec fixtures (payloads imprimés, aucune API réelle). Tests OK.
+
+### 8octies. Rate limiting adaptatif — commit `dd7fc24`
+`arsenal/bin/target-sensitivity.py` : sonde WAF (payloads bénins + signatures
+Cloudflare/ModSecurity/AWS WAF/Imperva), rate limiting (429/Retry-After/captcha/
+ramp latence), honeypot (ratio ports anormal, banners Cowrie/Kippo/Dionaea/
+Glastopf). Verdict {sensitivity, waf, ratelimit, honeypot, recommended_concurrency,
+recommended_delay_ms} + preuves. `skills/target-sensitivity/SKILL.md` :
+auto-tuning ffuf -rate/-t, nmap --max-rate, nuclei -rl/-c, sqlmap --delay ;
+WAF → stealth, honeypot → STOP + alerte. 13/13 tests OK (fixtures Cloudflare).
+
+### 8nonies. Knowledge base writeups — commit `6bd5444`
+`intel/writeup-ingest.py` : HackerOne GraphQL public (6 rapports disclosés réels
+ingérés — l'endpoint REST hacktivity exige auth, remplacé), GitHub search writeups
+HTB/bounty/CTF, extraction ~60 keywords vulns + vocabulaire MITRE (import des
+25 TTP de purple/, lecture seule), 26 outils détectés, heuristique target_type,
+dedup SHA-256 (rerun : 0 doublon). Stockage `intel/knowledge/writeups-<date>.json`
+incrémental + INDEX.md auto-généré. `skills/knowledge-base/SKILL.md` :
+consulter la base avant d'attaquer un type de cible + lessons learned en fin
+de tâche (`intel/knowledge/lessons/`). Run live : 24 items (3 fixtures + 6 H1 + 15 GH).
+
+### 8decies. Chaînage de vulnérabilités — commit `a5512eb`
+`agent/finding_chain.go` : tool `chain_findings` (≥2 findings, narrative par
+saut, avertissement non-bloquant si findings non vérifiés).
+`db/finding_chains.go` : RecordFindingChain transactionnel (garde task_id),
+List/Get ordonnés, `AggregatedSeverity` = max + **boost +1 si ≥2 critical/high**.
+Tables `finding_chains` + `finding_chain_items` (migration idempotente).
+Seedé dans WorkerTools, prompt worker à jour. Tests : high+high→critical
+(boost), low+medium→medium, inexistant→erreur, task mismatch→erreur.
+Note : 2 échecs db préexistants (TestLabScenarioLifecycleAndRuns, security_intel)
+confirmés hors périmètre (état résiduel DB partagée).
+
+## CHANTIERS EN COURS 🔄
+
+---
+
+## CHANTIERS TERMINÉS (suite)
+
+### 8quater. Signature Ed25519 des rapports — commit `664cc0a` (#30)
+`report/signing.go` : SignReport (clé via ARTEX_REPORT_SIGNING_KEY, seed hex ou
+PEM PKCS#8 ; clé absente → unsigned non bloquant ; clé cassée → échec bruyant).
+Section « Report Integrity » localisée (6 langues) dans report.go/findings.go,
+bloc `-----BEGIN ARTEX REPORT SIGNATURE-----`. `report/verify.go` : VerifyReport
+(canonique = bloc retiré, détection clé différente, ErrNotSigned).
+CLI `report/cmd/artex-verify-report`. 7 tests verts, build + vet OK.
+
+### 8. Veille de sécurité mondiale — commit `de6862e`
+`arsenal/bin/cve-watch.py` (NVD 2.0 + CISA KEV + Exploit-DB RSS + GitHub PoC-search),
+cache `threatwatch/feed/`, sortie `threatwatch/latest.json`, alertes `threatwatch/alerts/`.
+`arsenal/bin/exploit-lookup.py` : capture PoC (jamais exécuté) + manifest provenance.
+`skills/threat-watch/SKILL.md` (collect→triage→acquisition→analyse→plan d'exploitation RoE).
+Cron : `arsenal/threatwatch-cron.sh` + docker-compose optionnel.
+Tests réels : 50 CVEs collectées, 1867 KEV, PoC CVE-2024-3400 capturé.
+**Limites connues :** NVD 5 req/30s (throttle intégré), GitHub 10 req/min,
+TLS unverified fallback sur macOS sans CA bundle (à durcir en prod),
+`kev` dégradé silencieux si CISA injoignable.
 
 ---
 
