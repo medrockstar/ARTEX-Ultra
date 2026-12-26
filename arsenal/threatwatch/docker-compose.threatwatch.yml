@@ -1,0 +1,18 @@
+# Optional Docker service: daily threatwatch cron inside the ARTEX-Ultra image.
+# Not loaded by default docker-compose.yml — include it explicitly:
+#   docker compose -f docker-compose.yml -f arsenal/threatwatch/docker-compose.threatwatch.yml up -d threatwatch-cron
+version: "3.8"
+
+services:
+  threatwatch-cron:
+    image: ghcr.io/artex-ultra/agent:latest   # adjust to your runtime image
+    container_name: artex-threatwatch-cron
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        echo '17 6 * * * /app/arsenal/threatwatch-cron.sh' > /etc/crontabs/root
+        crond -f -l 6
+    volumes:
+      - ../../arsenal:/app/arsenal:ro
+      - ../../arsenal/threatwatch:/app/arsenal/threatwatch   # writable state (feed/pocs/alerts)
+    restart: unless-stopped
