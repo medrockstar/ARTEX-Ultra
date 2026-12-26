@@ -1,0 +1,10 @@
+# Mocked `msfconsole -q -K -x "search cve:CVE-2017-12563; exit"` output fixture
+# for testing msf-lookup.py parsing (real msfconsole format, trimmed).
+
+Matching Modules
+================
+
+   #  Name                                            Disclosure Date  Rank       Check  Description
+   -  ----                                            ---------------  ----       -----  -----------
+   0  exploit/linux/http/cve_2017_12563               2017-09-12       excellent  Yes    HPE Operations Bridge Manager OvCoreSvc SOAP API Remote Command Execution
+   1  exploit/multi/http/cve_2017_12564               2017-09-12       great      No     HPE Operations Bridge Manager authenticated RCE variant
