@@ -1,7 +1,7 @@
 ---
-
-## name: scopesentry-mcp
-description: 通过 ScopeSentry MCP 管理安全扫描平台（项目、任务、模板、资产、节点）。在用户提到 ScopeSentry、MCP、API Key、扫描任务、资产查询时使用。
+name: scopesentry-mcp
+description: Manage the ScopeSentry security scanning platform (projects, tasks, templates, assets, nodes) via the ScopeSentry MCP server. Use when the user mentions ScopeSentry, MCP, API Key, scanning tasks, or asset queries.
+---
 
 # ScopeSentry MCP 使用指南
 
