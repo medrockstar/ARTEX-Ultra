@@ -1,0 +1,16 @@
+[
+  {
+    "source": "hackerone",
+    "source_url": "https://hackerone.com/reports/1000001",
+    "date": "2026-12-20",
+    "title": "IDOR leads to account takeover in admin panel",
+    "raw_text": "Found an IDOR (insecure direct object reference) in /api/v1/users/:id. Using burp and ffuf to enumerate ids. The endpoint lacked authorization bypass checks; exploited with sqlmap-like param tampering? No, pure IDOR. JWT was not invalidated after password reset (json web token issue). Rate limit missing allowed brute force of OTP."
+  },
+  {
+    "source": "github",
+    "source_url": "https://github.com/example/htb-writeup-sau",
+    "date": "2026-12-22",
+    "title": "HTB Sau writeup",
+    "raw_text": "HackTheBox Sau: SSRF in request-baskets allowed server-side request forgery to reach the internal Maltrail instance. Then CVE-2023-xxxx remote code execution via command injection. Privilege escalation on linux via sudo misconfiguration, confirmed with linpeas. Persistence achieved by SSH key injection (reverse shell catch with nc). Tools: nmap -sV, gobuster dir, nuclei templates."
+  }
+]

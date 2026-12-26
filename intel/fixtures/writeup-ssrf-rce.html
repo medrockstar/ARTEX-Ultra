@@ -1,0 +1,15 @@
+<!doctype html>
+<html><head><title>Bug bounty writeup: SSRF to RCE chain</title></head>
+<body>
+<article>
+<h1>How I chained SSRF and path traversal into remote code execution</h1>
+<p>The web application exposed an internal API endpoint. Using burp suite
+I discovered server-side request forgery (SSRF) allowing access to the
+metadata service (cloud, AWS). I then abused a directory traversal / local
+file inclusion in a file upload feature, escalated via insecure deserialization
+in a Java servlet, and got remote code execution. Post-exploitation on the
+windows box used impacket secretsdump.py for credential dumping
+(T1003.001 LSASS Memory) and powershell for lateral movement; detection
+verified with purple_check. Tools used: nuclei, sqlmap, gobuster.</p>
+</article>
+</body></html>

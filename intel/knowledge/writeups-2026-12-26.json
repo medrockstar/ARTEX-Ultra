@@ -1,0 +1,109 @@
+{
+  "generated_at": "2026-12-26T19:00:48.122649+00:00",
+  "count": 3,
+  "writeups": [
+    {
+      "source": "fixture",
+      "source_url": "file:///Users/user/Library/Application Support/Claude/scratch-workspaces/d28e54be-063f-4fdc-a1d8-0762c8d5bbe9/e010e7d3-7ca0-4a6b-be39-2a7eb35698c3/scratch-2026-12-25-13df61/deploy/ARTEX-Ultra/intel/fixtures/writeup-ssrf-rce.html",
+      "date": "2026-12-26",
+      "title": "writeup-ssrf-rce",
+      "target_type": "web",
+      "techniques": [
+        "Ssrf",
+        "Server Side Request Forgery",
+        "Local File Inclusion",
+        "Remote Code Execution",
+        "Rce",
+        "Path Traversal",
+        "Directory Traversal",
+        "Deserialization",
+        "Insecure Deserialization",
+        "File Upload",
+        "Powershell",
+        "Secretsdump",
+        "Lateral Movement",
+        "Credential Dumping",
+        "Traversal",
+        "T1078.003",
+        "T1003.001",
+        "T1059.001",
+        "T1070.001",
+        "T1543.002",
+        "T1547.001",
+        "T1021.002",
+        "T1046",
+        "T1003.008",
+        "T1136.001"
+      ],
+      "tools_used": [
+        "gobuster",
+        "nuclei",
+        "sqlmap",
+        "burp",
+        "impacket"
+      ],
+      "summary_hash": "626e7c6e1bad4fad"
+    },
+    {
+      "source": "hackerone",
+      "source_url": "https://hackerone.com/reports/1000001",
+      "date": "2026-12-20",
+      "title": "IDOR leads to account takeover in admin panel",
+      "target_type": "web",
+      "techniques": [
+        "Idor",
+        "Insecure Direct Object Reference",
+        "Jwt",
+        "Json Web Token",
+        "Brute Force",
+        "Rate Limit",
+        "Bypass",
+        "Authorization Bypass",
+        "Otp",
+        "T1078.003",
+        "T1548.002",
+        "T1134.001",
+        "T1110.003"
+      ],
+      "tools_used": [
+        "ffuf",
+        "sqlmap",
+        "burp"
+      ],
+      "summary_hash": "d0203e212f7f264a"
+    },
+    {
+      "source": "github",
+      "source_url": "https://github.com/example/htb-writeup-sau",
+      "date": "2026-12-22",
+      "title": "HTB Sau writeup",
+      "target_type": "linux",
+      "techniques": [
+        "Ssrf",
+        "Server Side Request Forgery",
+        "Remote Code Execution",
+        "Command Injection",
+        "Privilege Escalation",
+        "Sudo",
+        "Reverse Shell",
+        "Persistence",
+        "Injection",
+        "T1059.001",
+        "T1547.001",
+        "T1055",
+        "T1021.002",
+        "T1505.003",
+        "T1202",
+        "T1016"
+      ],
+      "tools_used": [
+        "nmap",
+        "gobuster",
+        "nuclei",
+        "linpeas",
+        "privesc"
+      ],
+      "summary_hash": "0e3b16057563f91b"
+    }
+  ]
+}
