@@ -63,6 +63,10 @@ func FindingsMarkdown(fs []*db.DBFinding, generatedAt time.Time) string {
 		return b.String()
 	}
 
+	// Report Integrity: sign the finished export when the key is configured
+	// (same scheme as report.Markdown — see signing.go).
+	b.WriteString(SignatureBlock(SignReport([]byte(b.String()))))
+
 	fmt.Fprintf(&b, "## %s\n\n", tr("section_detail"))
 	for i, f := range items {
 		fmt.Fprintf(&b, "### %d. [%s] %s\n\n", i+1, strings.ToUpper(nz(f.Severity, "info")), findingTitle(f))

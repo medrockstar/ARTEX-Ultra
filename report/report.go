@@ -88,6 +88,13 @@ func Markdown(in Input) string {
 		}
 	}
 
+	// Report Integrity: when the signing key is configured, the finished
+	// deliverable carries an Ed25519 signature so the client can verify it
+	// offline (docs §15 P5 deliverable authenticity). Unsigned reports just
+	// omit the section — a missing key is a configuration choice, not an
+	// error, and must never block delivery.
+	b.WriteString(SignatureBlock(SignReport([]byte(b.String()))))
+
 	return b.String()
 }
 
