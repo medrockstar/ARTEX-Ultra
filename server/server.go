@@ -761,6 +761,8 @@ func (s *Server) chatAgentRef() *agent.ChatAgent {
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	s.registerSideRoutes(mux)
+	s.registerPublicAPIRoutes(mux) // public API v1 — see server/public_api.go
+	s.registerCockpitRoutes(mux)  // realtime cockpit — see server/cockpit.go
 
 	// Auth routes — exempt from JWT check (handled in requireAuth)
 	mux.HandleFunc("GET /api/auth/status", s.authStatus)
