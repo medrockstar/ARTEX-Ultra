@@ -1209,6 +1209,28 @@ CREATE TABLE IF NOT EXISTS finding_traffic_bindings (
 CREATE INDEX IF NOT EXISTS idx_finding_traffic_order ON finding_traffic_bindings(finding_id, position, id);
 CREATE INDEX IF NOT EXISTS idx_finding_traffic_snapshot ON finding_traffic_bindings(snapshot_id);
 
+-- 漏洞链(chain_findings)：agent 把多个 findings 组成一条可利用攻击路径，narrative 解释
+-- 每一跳怎么走到下一跳，impact 是组合后的业务影响。severity 由 tool 侧按聚合规则计算
+-- （成员最高级；≥2 个 critical/high 时提升一级）。task_id 语义同 findings：任务删除置 NULL。
+CREATE TABLE IF NOT EXISTS finding_chains (
+    id            BIGSERIAL PRIMARY KEY,
+    task_id       BIGINT REFERENCES tasks(id) ON DELETE SET NULL,
+    chain_name    TEXT NOT NULL,
+    narrative     TEXT NOT NULL DEFAULT '',
+    impact        TEXT NOT NULL DEFAULT '',
+    preconditions TEXT NOT NULL DEFAULT '',
+    severity      TEXT NOT NULL DEFAULT '',
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_finding_chains_task ON finding_chains(task_id, created_at DESC);
+CREATE TABLE IF NOT EXISTS finding_chain_items (
+    chain_id   BIGINT NOT NULL REFERENCES finding_chains(id) ON DELETE CASCADE,
+    finding_id BIGINT NOT NULL REFERENCES findings(id) ON DELETE CASCADE,
+    position   INTEGER NOT NULL,
+    PRIMARY KEY (chain_id, position)
+);
+CREATE INDEX IF NOT EXISTS idx_finding_chain_items_finding ON finding_chain_items(finding_id);
+
 -- =====================================================================
 -- M. 后端日志持久化
 -- =====================================================================
