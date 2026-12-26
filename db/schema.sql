@@ -1943,3 +1943,25 @@ CREATE TABLE IF NOT EXISTS sec_release_key_rotations (
 );
 CREATE INDEX IF NOT EXISTS idx_sec_key_rotations_time
     ON sec_release_key_rotations(tenant_id, id DESC);
+
+-- ---------------------------------------------------------------------------
+-- Per-engagement budget (#44)
+-- tasks.token_budget: optional per-task output token ceiling (NULL = unlimited).
+-- tasks.tokens_used: cached rollup of the llm_usage ledger for the task, refreshed
+-- at run wrap-up (the authoritative total always lives in llm_usage).
+-- budget_report: one row per wrap-up — ROI = verified findings / tokens spent.
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS token_budget INTEGER;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS tokens_used INTEGER NOT NULL DEFAULT 0;
+
+CREATE TABLE IF NOT EXISTS budget_report (
+    id                       BIGSERIAL PRIMARY KEY,
+    task_id                  BIGINT NOT NULL,
+    token_budget             INTEGER,
+    tokens_used              INTEGER NOT NULL DEFAULT 0,
+    duration_seconds         INTEGER NOT NULL DEFAULT 0,
+    findings_count           INTEGER NOT NULL DEFAULT 0,
+    verified_findings_count  INTEGER NOT NULL DEFAULT 0,
+    overrun                  BOOLEAN NOT NULL DEFAULT false,
+    created_at               TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_budget_report_task ON budget_report(task_id, id DESC);

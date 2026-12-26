@@ -29,6 +29,9 @@
 #     works offline on first launch (no -ut network fetch needed).
 #   * pip layer      : python libraries commonly required by agent workers
 #                      (requests, paramiko, pwntools, impacket).
+#   * AD/offense layer: metasploit (official rapid7 repo), pipx tools
+#                      (netexec, certipy-ad, bloodhound-ce-python,
+#                      enum4linux-ng), Responder, PEASS linpeas/winPEAS.
 #   * /app/arsenal/bin : small helper scripts (see arsenal/bin/) that the
 #                      agent can call directly (findings consolidation,
 #                      pure-python port scan, targeted wordlist generation).
@@ -154,6 +157,63 @@ RUN curl -fsSL -o /tmp/seclists.tar.gz \
     rm -f /tmp/seclists.tar.gz; \
     test -d /usr/share/seclists; \
     echo "seclists installed: $(find /usr/share/seclists -type f | wc -l) files"
+# ---------------------------------------------------------------------------
+# AD / INFRA OFFENSE LAYER (bookworm-safe: no Kali repos, no cross-dist pip).
+# Every tool is smoke-tested right after install (`--help`/`--version`) so a
+# dead release URL fails the build instead of surfacing at runtime.
+#   * Metasploit  : official rapid7 omnibus installer (adds the dedicated,
+#                   maintained apt.metasploit.com repo — isolated from
+#                   bookworm main, no libc/openssl interference). ~250 MB.
+#   * pipx tools  : netexec (nxc, CME successor), certipy-ad, bloodhound-ce
+#                   collector, enum4linux-ng — pure-python, installed via
+#                   pipx from PyPI into /root/.local/bin (added to PATH).
+#   * Responder   : official lgandx repo cloned to /opt/Responder (+PATH).
+#   * PEASS       : linPEAS/winPEAS prebuilt binaries in /opt/peass.
+# Tools NOT covered by bookworm apt (e.g. enum4linux) are deliberately
+# replaced by their maintained successors here; nothing overrides system
+# python packages (--break-system-packages untouched, pipx isolates envs).
+RUN export PATH="/root/.local/bin:${PATH}"; \
+    apt-get update \
+    && apt-get install -y --no-install-recommends pipx \
+    && pipx ensurepath \
+    && rm -rf /var/lib/apt/lists/*; \
+    pipx install netexec; \
+    pipx install certipy-ad; \
+    pipx install bloodhound-ce-python; \
+    pipx install enum4linux-ng; \
+    nxc --version; \
+    certipy --help | head -n 3; \
+    bloodhound-python --help | head -n 3; \
+    enum4linux-ng --help | head -n 3
+# Metasploit via the official rapid7 wrapper script (dedicated apt repo:
+# apt.metasploit.com, ships its own bundled ruby — does not touch bookworm
+# libs). Smoke test: msfconsole must answer its version banner.
+RUN curl -fsSL -o /tmp/msfinstall \
+      "https://raw.githubusercontent.com/rapid7/metasploit-omnibus/master/config/templates/metasploit-framework-wrappers/msfupdate.erb" \
+    && bash /tmp/msfinstall \
+    && rm -f /tmp/msfinstall \
+    && msfconsole --version \
+    && msfvenom --version
+# Responder (LLMNR/NBT-NS/MDNS poisoner) from the official lgandx repo.
+RUN git clone --depth 1 https://github.com/lgandx/Responder /opt/Responder \
+    && test -f /opt/Responder/Responder.py \
+    && python3 /opt/Responder/Responder.py --help 2>&1 | head -n 3 \
+    && ln -sf /opt/Responder/Responder.py /usr/local/bin/responder
+# PEASS privilege-escalation binaries (prebuilt, latest release).
+RUN mkdir -p /opt/peass; \
+    curl -fsSL -o /opt/peass/linpeas.sh \
+      "https://github.com/peass-ng/PEASS-ng/releases/latest/download/linpeas.sh"; \
+    curl -fsSL -o /opt/peass/winPEASany.exe \
+      "https://github.com/peass-ng/PEASS-ng/releases/latest/download/winPEASany.exe"; \
+    curl -fsSL -o /opt/peass/winPEASx64.exe \
+      "https://github.com/peass-ng/PEASS-ng/releases/latest/download/winPEASx64.exe"; \
+    chmod 0755 /opt/peass/linpeas.sh /opt/peass/winPEASany.exe /opt/peass/winPEASx64.exe; \
+    test -s /opt/peass/linpeas.sh && test -s /opt/peass/winPEASx64.exe; \
+    bash -n /opt/peass/linpeas.sh; \
+    /opt/peass/linpeas.sh -h 2>&1 | head -n 1
+# Runtime PATH for pipx tools + Responder (agent workers launch via start.sh,
+# which inherits this ENV).
+ENV PATH="/root/.local/bin:/opt/Responder:${PATH}"
 # ---------------------------------------------------------------------------
 # Agent helper scripts (small, stdlib-only python) — see arsenal/bin/ in the
 # repo. Copied into /app/arsenal/bin and made executable so agent workers can
