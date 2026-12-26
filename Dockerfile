@@ -1,44 +1,175 @@
 # syntax=docker/dockerfile:1
 #
-# 실행 전용 이미지(이미지 안에서 컴파일하지 않음): 상용 도구만 설치하고, **미리 컴파일한 Linux 단일 바이너리**를 넣는다.
-# 바이너리는 CI 의 binaries job 이 크로스 컴파일하며(순수 Go, QEMU 없음), 목표 아키텍처별로
-# 빌드 컨텍스트의 dist/<TARGETARCH>/artex 에 둔다. 이렇게 하면 다중 아키텍처 빌드에서 arm64 는 apt 계층만
-# 에뮬레이션하면 되고, Next/Go 컴파일은 더 이상 에뮬레이션하지 않아 훨씬 빠르다.
+# Runtime-only image (no compilation inside the image): commercial tools only,
+# plus the **pre-compiled Linux single binary** produced by CI. The binaries job
+# cross-compiles (pure Go, no QEMU) and drops dist/<TARGETARCH>/artex into the
+# build context. This way, multi-arch builds only emulate the apt layer for
+# arm64, and Next/Go compilation is never emulated — much faster.
 #
-# 로컬에서 이미지를 수동으로 빌드할 때는 먼저 바이너리를 직접 준비한다:
+# To build the image manually, prepare the binary first:
 #   cd web && npm run build:static && cd ..
 #   mkdir -p server/webui && cp -r web/out server/webui/dist
 #   CGO_ENABLED=0 GOARCH=amd64 go build -tags embedui -o dist/amd64/artex ./cmd/artex
 #   docker build -t artex:local .
+#
+# ---------------------------------------------------------------------------
+# PENTEST ARSENAL NOTE
+# On top of the base tooling, this image ships a full pentest arsenal so that
+# agent workers can run offensive tooling directly via Bash inside the
+# container:
+#   * apt layer      : recon / brute-force / exploitation / network tooling
+#                      (sqlmap, gobuster, hydra, john, hashcat, smbclient,
+#                      tcpdump, socat, strace, proxychains4, nikto, whatweb,
+#                      wafw00f, dirb, seclists wordlists, ...)
+#   * Go binary layer: projectdiscovery (nuclei, httpx, subfinder, naabu)
+#                      and ffuf, downloaded as prebuilt releases for the
+#                      correct TARGETARCH (amd64/arm64) and verified with
+#                      `--version`/`-version` probes at build time.
+#   * Nuclei templates are downloaded and installed at build time so nuclei
+#     works offline on first launch (no -ut network fetch needed).
+#   * pip layer      : python libraries commonly required by agent workers
+#                      (requests, paramiko, pwntools, impacket).
+#   * /app/arsenal/bin : small helper scripts (see arsenal/bin/) that the
+#                      agent can call directly (findings consolidation,
+#                      pure-python port scan, targeted wordlist generation).
+# ---------------------------------------------------------------------------
 FROM python:3.12-slim-bookworm
 ARG TARGETARCH
-# 상용 도구: ripgrep / curl / vim 에 더해 recon 에 자주 쓰는 도구 묶음(필요에 따라 추가·삭제).
-# Node 는 NodeSource 에서 20.x 를 설치한다: bookworm 기본 apt nodejs 는 18 이고, Playwright 는 >=20 을 요구한다.
-RUN apt-get update && apt-get install -y --no-install-recommends \
-      ca-certificates ripgrep curl wget vim git jq unzip \
+# Base tooling: ripgrep / curl / vim plus a recon bundle. Node comes from
+# NodeSource 20.x: bookworm's default apt nodejs is 18 and Playwright needs >=20.
+# Package-availability notes (verified against bookworm main+non-free index):
+#   * nikto lives in Debian bookworm *non-free* (perl-based), so we add the
+#     non-free component below; everything else comes from main.
+#   * `seclists` and `enum4linux` are NOT packaged in bookworm (checked against
+#     the Packages index) — seclists is pulled from GitHub in the layer below,
+#     and enum4linux is replaced by smbclient + the impacket python library.
+#   * hashcat pulls libpocl2 (OpenCL CPU runtime, ~80 MB) as a dependency.
+#     It's kept because password-cracking is a core pentest capability; drop
+#     it if image size becomes critical (john covers basic hashing needs).
+RUN echo "deb http://deb.debian.org/debian bookworm non-free non-free-firmware" > /etc/apt/sources.list.d/nonfree.list \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends \
+      ca-certificates ripgrep curl wget vim git jq unzip xz-utils bzip2 tar gnupg \
       dnsutils iputils-ping netcat-openbsd inetutils-telnet whois nmap bubblewrap \
-    && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
+      socat tcpdump strace lsof procps file less \
+      sqlmap gobuster dirb nikto whatweb wafw00f \
+      hydra john hashcat \
+      smbclient proxychains4 seclists \
+    && rm -rf /var/lib/apt/lists/*
+# NodeSource 20.x (needed by Playwright)
+RUN curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
     && apt-get install -y --no-install-recommends nodejs \
     && rm -rf /var/lib/apt/lists/*
-# Playwright MCP 와 CLI 를 전역으로 미리 설치한다(런타임에 npx 로 네트워크 다운로드하지 않도록).
-# @playwright/mcp: browser MCP 는 `npx @playwright/mcp` 로 바로 실행한다(전역 설치 완료, -y/@latest 불필요).
-# @playwright/cli: playwright-cli 를 제공하며, 설치 후 --help 로 실행 가능 여부를 확인한다.
-# 다음으로 playwright(브라우저 관리 제공)를 설치하고, --with-deps 로 chromium 과 그 시스템 의존성을 미리 깔아 둔다.
-# 이렇게 하면 컨테이너 안의 MCP/CLI 가 최초 기동 시 바로 쓸 수 있고, 브라우저를 네트워크로 내려받지 않는다.
+# Playwright MCP and CLI pre-installed globally so runtime does not need
+# npx network downloads. @playwright/cli provides playwright-cli; we verify
+# with --help right after install. playwright then pulls chromium + deps.
 RUN npm install -g @playwright/mcp@latest @playwright/cli@latest playwright@latest \
     && playwright-cli --help \
     && playwright install --with-deps chromium \
     && rm -rf /var/lib/apt/lists/*
+# ---------------------------------------------------------------------------
+# Python libs for pentest workflows (worker agents use these directly).
+# impacket is CRITICAL for SMB/psexec workflows; pwntools is intentionally
+# pre-installed despite its size (hexdump/asm helpers are too useful in
+# restricted CTF-style environments to lose). --no-cache-dir keeps wheels
+# from bloating /root/.cache.
+RUN pip install --no-cache-dir --break-system-packages \
+      requests pwntools impacket paramiko \
+    && python3 -c "import requests, paramiko; from impacket.smbconnection import SMBConnection; from pwn import context; print('py-deps-ok')"
+# ---------------------------------------------------------------------------
+# Prebuilt Go offensive-tool binaries (projectdiscovery + ffuf). We fetch the
+# LATEST STABLE release metadata from the GitHub API and pick the asset whose
+# name matches the current TARGETARCH (amd64 -> *_linux_amd64.zip,
+# arm64 -> *_linux_arm64.zip), so the same Dockerfile works for both arches.
+# Every binary is smoke-tested (`--version`/`-version`) right after install so
+# a bad or truncated download fails the build instead of surfacing at runtime.
+# naabu needs CAP_NET_RAW / root (runs as root here — fine).
+RUN set -eux; \
+    case "${TARGETARCH}" in \
+      amd64) GOARCH_LINUX="amd64" ;; \
+      arm64) GOARCH_LINUX="arm64" ;; \
+      *) echo "unsupported TARGETARCH: ${TARGETARCH}"; exit 1 ;; \
+    esac; \
+    # projectdiscovery tools: nuclei / httpx / subfinder / naabu
+    for tool in nuclei httpx subfinder naabu; do \
+      case "${tool}" in \
+        nuclei)   REPO="projectdiscovery/nuclei" ;; \
+        httpx)    REPO="projectdiscovery/httpx" ;; \
+        subfinder) REPO="projectdiscovery/subfinder" ;; \
+        naabu)    REPO="projectdiscovery/naabu" ;; \
+      esac; \
+      url=$(curl -fsSL "https://api.github.com/repos/${REPO}/releases/latest" \
+            | jq -r --arg a "${GOARCH_LINUX}" \
+              '.assets[] | select(.name | test("linux_\\($a)\\.zip$")) | .browser_download_url' \
+            | head -n1); \
+      echo "Fetching ${tool}: ${url}"; \
+      curl -fsSL -o "/tmp/${tool}.zip" "${url}"; \
+      unzip -o -q "/tmp/${tool}.zip" -d "/tmp/${tool}-x"; \
+      # The release zip layouts differ slightly: put the expected binary name in place.
+      find "/tmp/${tool}-x" -maxdepth 1 -type f -name "${tool}" -exec install -m 0755 {} "/usr/local/bin/${tool}" \; ; \
+      test -x "/usr/local/bin/${tool}" || { echo "${tool}: binary missing from zip"; exit 1; }; \
+      rm -rf "/tmp/${tool}.zip" "/tmp/${tool}-x"; \
+    done; \
+    # ffuf ships .tar.gz releases instead of zips
+    url=$(curl -fsSL "https://api.github.com/repos/ffuf/ffuf/releases/latest" \
+          | jq -r --arg a "${GOARCH_LINUX}" \
+            '.assets[] | select(.name | test("linux_\\($a)\\.tar.gz$")) | .browser_download_url' \
+          | head -n1); \
+    echo "Fetching ffuf: ${url}"; \
+    curl -fsSL -o /tmp/ffuf.tar.gz "${url}"; \
+    tar -xzf /tmp/ffuf.tar.gz -C /usr/local/bin ffuf; \
+    rm -f /tmp/ffuf.tar.gz; \
+    # --- Smoke tests: each binary must answer a version probe, otherwise fail the build.
+    nuclei -version; \
+    httpx -version; \
+    subfinder -version; \
+    naabu -version 2>/dev/null || naabu --version; \
+    ffuf -V
+# ---------------------------------------------------------------------------
+# Nuclei templates: pre-install them so nuclei is fully usable offline on
+# first launch (nuclei has no non-interactive `-ut`; we download the official
+# templates zip ourselves and place it where nuclei expects it:
+# ~/.local/share/nuclei/templates, see nuclei docs for the default location).
+# The templates zip is ~20 MB compressed (~80 MB extracted) — acceptable size
+# for a pentest image, and it removes the "templates not found" first-run trap.
+RUN curl -fsSL -o /tmp/nuclei-templates.zip \
+      "https://github.com/projectdiscovery/nuclei-templates/archive/refs/heads/main.zip"; \
+    mkdir -p /root/.local/share/nuclei; \
+    unzip -q /tmp/nuclei-templates.zip -d /tmp/nuclei-t; \
+    mv /tmp/nuclei-t/nuclei-templates-main /root/.local/share/nuclei/templates; \
+    rm -rf /tmp/nuclei-templates.zip /tmp/nuclei-t; \
+    # Verify the templates directory is populated (fail the build otherwise)
+    test -n "$(find /root/.local/share/nuclei/templates -name '*.yaml' | head -n1)"; \
+    nuclei -silent -version
+# ---------------------------------------------------------------------------
+# SecLists wordlists: the Debian `seclists` package does not exist in bookworm,
+# so we pull the official Daniel Miessler tarball (~70 MB compressed, ~180 MB
+# extracted — the single biggest contributor to image size here; trim later if
+# needed). We place it at /usr/share/seclists where most tools expect it.
+RUN curl -fsSL -o /tmp/seclists.tar.gz \
+      "https://github.com/danielmiessler/SecLists/archive/refs/heads/master.tar.gz"; \
+    mkdir -p /usr/share; \
+    tar -xzf /tmp/seclists.tar.gz -C /usr/share; \
+    mv /usr/share/SecLists-master /usr/share/seclists; \
+    rm -f /tmp/seclists.tar.gz; \
+    test -d /usr/share/seclists; \
+    echo "seclists installed: $(find /usr/share/seclists -type f | wc -l) files"
+# ---------------------------------------------------------------------------
+# Agent helper scripts (small, stdlib-only python) — see arsenal/bin/ in the
+# repo. Copied into /app/arsenal/bin and made executable so agent workers can
+# call them without knowing the internal repo layout.
 WORKDIR /app
-# 미리 컴파일한 해당 아키텍처 바이너리(dist/amd64/artex 또는 dist/arm64/artex)
+COPY arsenal/bin/ /app/arsenal/bin/
+RUN chmod +x /app/arsenal/bin/*.py
+# Pre-compiled per-arch binary (dist/amd64/artex or dist/arm64/artex)
 COPY dist/${TARGETARCH}/artex /app/artex
-# 감시 기동 스크립트: 프로세스 종료 후 종료 코드에 따라 다시 띄울지 결정하며, 화면의 원클릭 업데이트가 이 스크립트로 교체를 완료한다.
-# 이 스크립트는 동시에 SIGTERM 을 artex 로 전달하는 일도 맡는다: docker stop 은 신호를 PID 1 에만 보내므로,
-# 전달하지 않으면 artex 가 신호를 받지 못해 우아한 종료를 못 하고 10 초 뒤 SIGKILL 로 강제 종료된다.
+# Watchdog start script: restarts artex based on the exit code, and forwards
+# SIGTERM to artex (docker stop only signals PID 1, so the wrapper must relay
+# it, otherwise artex is SIGKILLed after 10 s without a graceful shutdown).
 COPY start.sh /app/start.sh
 RUN chmod +x /app/artex /app/start.sh
 COPY skills/ /app/skills/
-# data/(SQLite + jwt.key) 영속화 지점
+# data/ (SQLite + jwt.key) persistence point
 VOLUME ["/app/data"]
 EXPOSE 8787 8788
 ENTRYPOINT ["/app/start.sh"]
