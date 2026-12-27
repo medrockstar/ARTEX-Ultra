@@ -657,3 +657,24 @@ nuclei, sqlmap, hydra, metasploit…) derrière un seul point de connexion MCP.
   — le chemin de `hexstrike_mcp.py` dépend de l'installation de l'opérateur,
   un seed figerait un chemin inexistant. Le reste du seed policy (never clobber)
   est inchangé.
+
+### 21. ☐ Minage Limbo0x01/osm (149⭐, Go, MIT) — idées portables
+Agent bug bounty terminal : recon, chasse, preuve avec canaries, sandbox bwrap.
+Idées candidates (à prioriser) :
+- [ ] **Moteur de preuve séparé du LLM** : vérification IDOR par double compte
+  test + valeurs canary uniques, replay-as-anonymous, auto-restore des champs
+  écrits ; XSS confirmé en headless Chrome ; SSRF via callback one-time.
+- [ ] **État persistant par cible** : target.json + notes.md + hosts.csv pour
+  reprendre une session où la précédente s'est arrêtée (complète experience
+  memory #11/#18).
+- [ ] **Scope comme contrôle réseau dur** : firewall permissive-only, DNS
+  résolu côté hôte avant chaque commande, rate-limit 429-aware avec lockout
+  detection (complète sandbox actuelle).
+- [ ] **Sweep post-chasse** : endpoints vus-mais-jamais-testés, endpoints où
+  seul l'objet d'autrui est retourné → leads ouverts auto-générés.
+- [ ] **Extraction JS/OpenAPI avec ranking d'intérêt** (accounts/money/file
+  d'abord) + probing de paths staff `{common}` (admin/users…).
+- [ ] **Boucle d'apprentissage** : après preuve, sauvegarde d'une « lesson »
+  masquée réinjectée à la prochaine chasse (complète experience memory).
+- [ ] **Skills** candidates : `evidence-canary-verification`,
+  `recon-ownership-attribution`, `token-lean-agent-loop`.
