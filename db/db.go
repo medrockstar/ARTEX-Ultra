@@ -362,6 +362,10 @@ var builtinSkillVisibility = map[string][]string{
 	"mobile-pentest":        {"pentest", "worker"},
 	"osint-footprinting":    {"auto", "pentest", "worker"},
 	"incident-forensics-postex": {"pentest", "worker"},
+	// osm-mined verification methodology (backlog #21): deterministic proof
+	// patterns and scope-validation for every offensive agent.
+	"evidence-canary-verification": {"auto", "pentest", "worker"},
+	"recon-ownership-attribution":  {"auto", "pentest", "worker"},
 }
 
 // seedBuiltinSkillVisibility binds the shipped built-in skills to their default

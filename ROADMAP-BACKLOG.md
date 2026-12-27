@@ -700,3 +700,20 @@ Gap analysis vs les 19 skills existants → 5 gaps majeurs comblés :
 - Restent couverts nulle part (candidats futurs) : ingénierie sociale /
   phishing simulé, sécurité Wi-Fi/RF, conformité (GDPR/PCI), dev d'exploits
   avancée.
+
+### 23. ✅ Skills osm #1 — preuve canary + attribution
+**Terminé (cette session)** : les deux skills les plus différenciants du
+minage osm (§21) sont intégrés :
+- `skills/evidence-canary-verification/` — preuve déterministe : canary
+  (valeur que seule l'expérience peut produire), IDOR double-compte
+  (A propriétaire → B attaquant → anonyme → contrôle négatif), XSS/SSRF
+  one-time callbacks, SQLi booléen/temps, command injection par calcul
+  arithmétique ; format de rapport avec contrôles ; échec de vérification =
+  déclassement en « suspected » (jamais de confiance gonflée).
+- `skills/recon-ownership-attribution/` — attribution des domaines (CT
+  logs, ASN, Shodan org), détection de forgeries wildcard (sous-domaine
+  bogus + comparaison d'empreinte), tri first-party/vendor/parked,
+  « open leads » à confirmer par l'opérateur avant test.
+- **Visibilité** : les deux → auto+pentest+worker.
+- Ces deux skills s'attaquent directement au point fort de XBOW (preuves
+  fiables) et au piège classique des agents (faux positifs scope).
