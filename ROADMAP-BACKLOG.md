@@ -575,7 +575,7 @@ Decide→Act avec critère d'arrêt **qualitatif** (pas un compteur d'itération
   démarrage du serveur (`server.go`, après `refreshAllTaskScopes`). Test
   Postgres réel `TestInterceptRecallAndStaleSweep` (recall, non-rappel
   input différent, non-rappel hors fenêtre, sweep → denied/stale).
-- [ ] (Agent) hygiène prompt : refus des valeurs secret-shaped avant LLM
+- [x] (Agent) hygiène prompt : refus des valeurs secret-shaped avant LLM
 - [x] (Benchmark) verify-claims : scorecard re-dérivable des artifacts
   — **fait** (`58e99eb`) : `benchmark/verify_claims.py` re-dérive les agrégats
   par scénario depuis `benchmark/results/*.json`, cross-checks

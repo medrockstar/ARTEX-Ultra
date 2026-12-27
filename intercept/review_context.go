@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	"github.com/Autumn-27/artex/security/policy"
 )
 
 const reviewTextLimit = 4000
@@ -55,7 +57,12 @@ func BuildReviewInput(ctx context.Context, tool string, arguments json.RawMessag
 	if !json.Valid(arguments) {
 		return ReviewInput{}, fmt.Errorf("工具参数不是有效 JSON")
 	}
-	in := ReviewInput{Version: 4, Tool: tool, Arguments: append(json.RawMessage(nil), arguments...)}
+	// Secret redaction (Decepticon-inspired): mask secret-shaped values before
+	// the arguments reach the LLM judge. The judge only needs the call's shape,
+	// not its credentials. Redaction happens here — the single entry point for
+	// every model review — so raw arguments never leave the process. A copy is
+	// always made so the returned slice never aliases caller memory.
+	in := ReviewInput{Version: 4, Tool: tool, Arguments: append([]byte(nil), policy.RedactSecretsJSON(arguments)...)}
 	if env, ok := ctx.Value(reviewContextKey{}).(reviewEnvironment); ok {
 		in.WorkingDir = env.workingDir
 		background := env.background

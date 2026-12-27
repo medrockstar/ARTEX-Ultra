@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Autumn-27/artex/db"
+	"github.com/Autumn-27/artex/security/policy"
 )
 
 const (
@@ -81,7 +82,10 @@ func (t *Trace) Start(id, tool string, input []byte) {
 		UserMessage: t.user, UserTruncated: t.userCut, CapturedAt: time.Now().UTC(),
 		Context: append([]db.InterceptContextEntry{}, t.entries...), ContextTruncated: t.cut,
 	}}
-	t.append(db.InterceptContextEntry{Kind: "tool_use", Tool: tool, ToolUseID: id, Text: string(input)})
+	// Context entries are display/audit material: store the redacted form so
+	// secret-shaped values in the arguments never reach the audit trail shown
+	// on approval pages. The digest and recall key above use the raw input.
+	t.append(db.InterceptContextEntry{Kind: "tool_use", Tool: tool, ToolUseID: id, Text: string(policy.RedactSecretsJSON(input))})
 }
 
 // WithCall claims the event before model review starts, so subsequent tools

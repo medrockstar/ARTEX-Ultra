@@ -16,6 +16,7 @@ import (
 	"github.com/Autumn-27/artex/guard"
 	"github.com/Autumn-27/artex/intercept"
 	"github.com/Autumn-27/artex/llmrec"
+	"github.com/Autumn-27/artex/security/policy"
 	"github.com/Autumn-27/norma/llm"
 )
 
@@ -251,6 +252,13 @@ func (s *Server) interceptListPending(w http.ResponseWriter, r *http.Request) {
 	if pending == nil {
 		pending = []db.InterceptPending{}
 	}
+	// Secret redaction (Decepticon-inspired): approval cards are rendered for
+	// humans but also rendered into transcripts/screenshots; mask secret-shaped
+	// values in the tool input before it leaves the API. The stored row keeps
+	// the raw input (recall needs byte-exact jsonb); display gets the mask.
+	for i := range pending {
+		pending[i].ToolInput = policy.RedactSecretsJSON(pending[i].ToolInput)
+	}
 	writeJSON(w, 200, map[string]any{"pending": pending})
 }
 
@@ -273,6 +281,7 @@ func (s *Server) interceptGetOne(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 404, "not found")
 		return
 	}
+	p.ToolInput = policy.RedactSecretsJSON(p.ToolInput)
 	writeJSON(w, 200, p)
 }
 
@@ -559,6 +568,7 @@ func (s *Server) interceptDetail(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 404, "not found")
 		return
 	}
+	detail.ToolInput = policy.RedactSecretsJSON(detail.ToolInput)
 	writeJSON(w, 200, detail)
 }
 
