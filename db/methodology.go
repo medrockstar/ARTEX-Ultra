@@ -43,6 +43,13 @@ var (
 	ErrPhaseNotFound = errors.New("methodology phase not found for task")
 )
 
+// Experience memory errors (db/experience.go).
+var (
+	ErrExperienceScopeRequired = errors.New("experience scope is required (e.g. framework:thinkphp)")
+	ErrExperienceEntryRequired = errors.New("experience entry text is required")
+	ErrExperienceKindInvalid   = errors.New("experience kind must be observed, technique or lesson")
+)
+
 // TaskPhase is one row of task_phases — a single phase of one engagement.
 type TaskPhase struct {
 	ID       int64      `json:"id"`

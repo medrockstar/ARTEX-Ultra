@@ -250,11 +250,15 @@ locales (ollama etc.). **Détail à construire :**
 - Test de connexion + liste des modèles détectés (discovery déjà en place)
 - doc : comment ajouter un nouveau provider sans code (OpenAI-compatible = 90% du marché)
 
-### 18. ⬜ Mémoire d'expérience (item #11 des 50 améliorations)
+### 18. ✅ Mémoire d'expérience (item #11 des 50 améliorations)
 Base locale par type de cible : "sur ce framework, la vuln typique est X,
-le payload Y marche". Stockage : nouvelle table `agent_experience` ou
-fichiers dans un répertoire skills-memorable. Alimentée par l'auto-évaluation
-post-tâche (item #14 des 50).
+le payload Y marche". **Fait** : table `agent_experience` (scope=empreinte
+cible, kind observed/technique/lesson, UNIQUE(scope,kind,entry)=écriture
+idempotente, hits=compteur de consultation) + outils agent
+`recall_experience` (1-5 scopes, split du budget, dédoublonnage) et
+`record_experience` (normalisation scope lowercase+sans espaces, entry ≤500
+caractères), branchés planner+worker+mainagent, seed catalogue auto via
+BuiltinToolSeeds. Tests PG réels : round-trip, idempotence, hits, validation.
 
 ---
 

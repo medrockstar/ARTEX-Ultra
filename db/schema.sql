@@ -1986,3 +1986,23 @@ CREATE TABLE IF NOT EXISTS task_phases (
     UNIQUE (task_id, phase_key)
 );
 CREATE INDEX IF NOT EXISTS idx_task_phases_task ON task_phases(task_id, id);
+
+-- ---------------------------------------------------------------------------
+-- Experience memory (#11/#18): a local, cross-task knowledge base keyed by a
+-- target fingerprint (scope). "On this framework the typical vuln is X, payload
+-- Y works" — lessons agents learned the hard way survive the task that paid for
+-- them. scope conventions: framework:<name> / product:<name> / stack:<name> /
+-- generic:<topic>. UNIQUE (scope, kind, entry) makes recording idempotent:
+-- re-learning the same lesson just refreshes updated_at instead of duplicating.
+CREATE TABLE IF NOT EXISTS agent_experience (
+    id             BIGSERIAL PRIMARY KEY,
+    scope          TEXT NOT NULL,
+    kind           TEXT NOT NULL CHECK (kind IN ('observed','technique','lesson')),
+    entry          TEXT NOT NULL,
+    source_task_id BIGINT,
+    hits           INTEGER NOT NULL DEFAULT 0,
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (scope, kind, entry)
+);
+CREATE INDEX IF NOT EXISTS idx_agent_experience_scope ON agent_experience(scope, updated_at DESC);
