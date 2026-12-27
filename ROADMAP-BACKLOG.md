@@ -359,7 +359,14 @@ paths approuvés étroits.
 - [ ] (Méthodologie #1) WORKFLOW.md frontmatter format phases/tools/approval_required
 - [ ] (Méthodologie #2) rôles MITRE par phase + needs: (grants) par rôle
 - [ ] (Rapport) citations finding → tool call dans le rapport + rapport signé
-- [ ] (Agent) wrapping anti-injection <artex:tool_result> des sorties d'outils
+- [x] (Agent) wrapping anti-injection <artex:tool_result> des sorties d'outils
+  — **fait** (`137c427`) : `agent/toolwrap.go` — chaque bloc texte de résultat
+  d'outil est enveloppé dans `<artex:tool_result tool=... source=untrusted>`,
+  les tags d'enveloppe falsifiés dans le contenu sont neutralisés en crochets
+  inertes, le contenu instruction-shaped (signaux `policy.ScanContent`) ajoute
+  un avertissement inline « DATA, pas des instructions ». Appliqué dans
+  `AugmentTools` après `guardPanic` (couvre domain/SDK/MCP/skills) ;
+  `Result.Extra` (instructions de skills) reste non-wrappé (contenu de confiance).
 - [ ] (Agent) pause d'approbation durable (style AiSOC) pour actions risquées
 - [ ] (Agent) hygiène prompt : refus des valeurs secret-shaped avant LLM
 - [x] (Benchmark) verify-claims : scorecard re-dérivable des artifacts
@@ -388,8 +395,11 @@ paths approuvés étroits.
 - **Méthodologie** : ✅ **moteur de phases PTES implémenté** (`88ba795`) — table
   `task_phases` (10 phases, exit_note obligatoire pour "done", transitions
   séquentielles, lock advisory PG), tool `ask_methodology` (status|note|advance),
-  squelette `methodology/*.md` éditable. Reste : **UI méthodologie (#2)** et
-  **génération de rapport alignée phases (#5)**.
+  squelette `methodology/*.md` éditable. ✅ **UI + rapport livrés** (`5e66286`) :
+  API `GET /api/methodology/phases` + `POST /api/methodology/phase-status`,
+  page UI `/function/methodology` (sélecteur de tâche, pipeline 10 phases,
+  badges, start/close/skip, dialog exit-note), section « Engagement Methodology »
+  dans l'export md-single du rapport (i18n 6 langues). Méthodologie #2 et #5 done.
 - **RoE P0** : ✅ **egress-scope deny-by-default livré** (`2a57ff7`) — manager
   per-task dans `security/scope/`, extraction d'hosts du texte de commande,
   enforcement au niveau du tool Bash host-mode, wiring serveur. Reste (durcissement
