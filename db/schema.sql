@@ -1965,3 +1965,24 @@ CREATE TABLE IF NOT EXISTS budget_report (
     created_at               TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_budget_report_task ON budget_report(task_id, id DESC);
+
+-- ---------------------------------------------------------------------------
+-- Methodology phase engine (#1): every pentest engagement runs the canonical
+-- PTES-skeleton pipeline below, one row per (task, phase). The agent drives
+-- transitions through ask_methodology; 'done' requires an exit_note (the proof
+-- that the phase's exit criteria were met) and transitions are sequential.
+CREATE TABLE IF NOT EXISTS task_phases (
+    id          BIGSERIAL PRIMARY KEY,
+    task_id     BIGINT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    phase_key   TEXT NOT NULL CHECK (phase_key IN (
+                    'preengagement','recon','enum','vuln-analysis','exploitation',
+                    'post-exploit','privesc','lateral','looting','reporting')),
+    status      TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','active','done','skipped')),
+    entered_at  TIMESTAMPTZ,
+    exited_at   TIMESTAMPTZ,
+    exit_note   TEXT,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (task_id, phase_key)
+);
+CREATE INDEX IF NOT EXISTS idx_task_phases_task ON task_phases(task_id, id);
