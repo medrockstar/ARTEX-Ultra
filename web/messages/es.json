@@ -1979,6 +1979,7 @@
   "mcpPage": {
     "subtitle": "Servidores de herramientas MCP externos · exposición permitida por agente",
     "addCard": "Añadir MCP",
+    "presetsLabel": "Plantillas listas:",
     "enableAria": "Habilitar",
     "deleteAria": "Eliminar",
     "toolCount": "{count} herramientas",

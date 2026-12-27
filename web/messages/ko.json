@@ -1979,6 +1979,7 @@
   "mcpPage": {
     "subtitle": "외부 MCP 도구 서버 · 에이전트별로 노출 허용",
     "addCard": "MCP 추가",
+    "presetsLabel": "바로 쓰는 템플릿:",
     "enableAria": "사용",
     "deleteAria": "삭제",
     "toolCount": "도구 {count}개",

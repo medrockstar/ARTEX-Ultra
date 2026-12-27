@@ -1979,6 +1979,7 @@
   "mcpPage": {
     "subtitle": "External MCP tool servers · exposure allowed per agent",
     "addCard": "Add MCP",
+    "presetsLabel": "Ready-made templates:",
     "enableAria": "Enable",
     "deleteAria": "Delete",
     "toolCount": "{count} tools",

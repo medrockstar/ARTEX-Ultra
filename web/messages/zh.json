@@ -1979,6 +1979,7 @@
   "mcpPage": {
     "subtitle": "外部 MCP 工具服务器 · 按 Agent 授权可见",
     "addCard": "添加 MCP",
+    "presetsLabel": "现成模板：",
     "enableAria": "启用",
     "deleteAria": "删除",
     "toolCount": "{count} 个工具",

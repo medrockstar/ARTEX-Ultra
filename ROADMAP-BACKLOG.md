@@ -638,3 +638,22 @@ Decide→Act avec critère d'arrêt **qualitatif** (pas un compteur d'itération
   `has_auth`/`has_key`, jamais le secret en clair.
 - **Tests** : `db/remote_executors_test.go` (CRUD, scellement, rotation,
   suppression) ; build+vet+tests verts (PG réel).
+
+### 20. ✅ HexStrike AI — preset MCP + skill pentest
+**Terminé (cette session)** : intégration de [HexStrike AI](https://github.com/0x4m4/hexstrike-ai)
+(17k⭐, MIT) — serveur MCP qui expose 150+ outils offensifs (nmap, masscan,
+nuclei, sqlmap, hydra, metasploit…) derrière un seul point de connexion MCP.
+- **Preset UI** : la page **Système → MCP** a désormais un bloc « ready-made
+  templates » ; le chip **HexStrike AI** pré-remplit le formulaire d'ajout
+  (stdio, `python3 …/hexstrike_mcp.py --server http://localhost:8888`).
+  i18n `presetsLabel` dans les 5 locales (en/ko/zh/es/ja).
+- **Skill** : `skills/hexstrike/SKILL.md` — quand le charger (toolchain lourde
+  manquante), prérequis (serveur `hexstrike_server.py` + outils installés sur
+  la même machine), convention d'usage (analyser avant scanner, respect RoE,
+  priorité aux outils locaux pour la traçabilité des preuves).
+- **Visibilité** : skill lié aux agents auto/pentest/worker via
+  `builtinSkillVisibility` (`db/db.go`).
+- **Décision de conception** : preset = template UI seulement (pas de seed DB)
+  — le chemin de `hexstrike_mcp.py` dépend de l'installation de l'opérateur,
+  un seed figerait un chemin inexistant. Le reste du seed policy (never clobber)
+  est inchangé.

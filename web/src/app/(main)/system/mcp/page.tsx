@@ -40,6 +40,29 @@ const emptyForm: FormState = {
   insecure: false,
 };
 
+// Ready-made MCP templates for security tooling. Each fills the add-form with
+// known-good defaults (HexStrike drives 150+ Kali tools over stdio; the rest
+// are common HTTP/SSE endpoints the user only has to point at their instance).
+type MCPPreset = {
+  key: string;
+  label: string;
+  desc: string;
+  form: Partial<FormState>;
+};
+const mcpPresets: MCPPreset[] = [
+  {
+    key: "hexstrike",
+    label: "HexStrike AI",
+    desc: "150+ offensive tools (nmap, sqlmap, nuclei, hydra…) behind one MCP server",
+    form: {
+      name: "hexstrike-ai",
+      transport: "stdio",
+      command: "python3",
+      args: "/path/to/hexstrike-ai/hexstrike_mcp.py --server http://localhost:8888",
+    },
+  },
+];
+
 export default function MCPPage() {
   const t = useTranslations("mcpPage");
   const agentLabels = useAgentLabels();
@@ -362,6 +385,28 @@ export default function MCPPage() {
         <h1 className="text-xl font-semibold tracking-tight">MCP</h1>
         <p className="text-muted-foreground text-sm">{t("subtitle")}</p>
       </div>
+
+      {mcpPresets.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-muted-foreground text-sm">{t("presetsLabel")}</span>
+          {mcpPresets.map((p) => (
+            <Button
+              key={p.key}
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setEditing(null);
+                setTools([]);
+                setTab("config");
+                setForm({ ...emptyForm, ...p.form });
+                setOpen(true);
+              }}
+            >
+              {p.label}
+            </Button>
+          ))}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <button
