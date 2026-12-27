@@ -909,6 +909,68 @@ func (s *Server) pgResetTool(w http.ResponseWriter, r *http.Request) {
 	writeErr(w, 404, errMgmtNotBuiltinTool+key)
 }
 
+// ---------- remote executors (SSH attack boxes) ----------
+
+func (s *Server) pgListRemoteExecutors(w http.ResponseWriter, r *http.Request) {
+	pg := s.pg(w)
+	if pg == nil {
+		return
+	}
+	execs, err := pg.RemoteExecutors()
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	if execs == nil {
+		execs = []*db.RemoteExecutor{}
+	}
+	// Credentials never leave the server: has_auth/has_key flags only.
+	writeJSON(w, 200, map[string]any{"executors": execs})
+}
+
+func (s *Server) pgSaveRemoteExecutor(w http.ResponseWriter, r *http.Request) {
+	pg := s.pg(w)
+	if pg == nil {
+		return
+	}
+	var in struct {
+		ID       int64  `json:"id"`
+		Name     string `json:"name"`
+		Host     string `json:"host"`
+		Port     int    `json:"port"`
+		Username string `json:"username"`
+		Password string `json:"password"`
+		KeyPath  string `json:"key_path"`
+		Platform string `json:"platform"`
+		Enabled  *bool  `json:"enabled"`
+	}
+	if err := decode(r, &in); err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	e := &db.RemoteExecutor{ID: in.ID, Name: in.Name, Host: in.Host, Port: in.Port,
+		Username: in.Username, Platform: in.Platform, Enabled: in.Enabled == nil || *in.Enabled}
+	id, err := pg.SaveRemoteExecutor(e, in.Password, in.KeyPath)
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]any{"id": id})
+}
+
+func (s *Server) pgDeleteRemoteExecutor(w http.ResponseWriter, r *http.Request) {
+	pg := s.pg(w)
+	if pg == nil {
+		return
+	}
+	id, _ := pathInt(r, "id")
+	if err := pg.DeleteRemoteExecutor(id); err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]any{"deleted": id})
+}
+
 // ---------- mcp ----------
 
 func (s *Server) pgListMCP(w http.ResponseWriter, r *http.Request) {

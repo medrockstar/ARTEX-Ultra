@@ -620,3 +620,21 @@ Decide→Act avec critère d'arrêt **qualitatif** (pas un compteur d'itération
 - **Item #9 disputed** : terminé (`beeb792`). **Item #10** : vérifié (build+tests verts).
 - **docs/competitive-analysis.md** : créé (`1527253`) — matrice XBOW/Pentera/
   NodeZero/PentestGPT + 8 repos d'inspiration, différenciateurs, gaps G1-G8 ordonnés.
+
+### 19. ✅ Exécuteurs distants (Kali/Parrot) — outil `remote_exec`
+**Terminé (cette session)** : l'agent peut piloter des attaquantes SSH dédiées
+(Kali, Parrot, Ubuntu, VM d'attaque…) configurées par l'opérateur.
+- **Schéma** : table `remote_executors` (name UNIQUE, host, port, username,
+  auth scellée secretbox, key_path en clair, platform kali|parrot|ubuntu|generic,
+  enabled) ; cap `MaxRemoteExecutors=16`.
+- **Client SSH** : `security/remoteexec` (Dial/Run/Close) — password +
+  keyboard-interactive (PAM-only) + clés ; `InsecureIgnoreHostKey` documenté
+  (réseau de confiance, TOFU prévu plus tard).
+- **Outil `remote_exec`** (planner/worker/main) : résolution par nom (erreur
+  liste les noms disponibles), RoE egress check sur le texte de commande
+  (réutilise `sandbox.ScopeCheck` + `scope.ExtractHosts`), timeout 120 s
+  (cap 600 s), exit-status annoté `[exit: …]` comme un shell local.
+- **API serveur** : `GET/POST/DELETE /api/executors` — les listes renvoient
+  `has_auth`/`has_key`, jamais le secret en clair.
+- **Tests** : `db/remote_executors_test.go` (CRUD, scellement, rotation,
+  suppression) ; build+vet+tests verts (PG réel).

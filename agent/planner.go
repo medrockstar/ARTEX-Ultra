@@ -371,6 +371,7 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 	tsx.steerWork = p.steerWork // enable steer_work tool (nil = unavailable)
 	if as != nil {
 		tsx.SetExperienceStore(as.DB()) // experience memory: cross-task recall/record
+		tsx.SetExecutorStore(as.DB())  // remote executors: drive Kali/Parrot attack boxes (nil-guarded)
 	}
 	if origin, _ := ts.OriginFactID(); origin > 0 {
 		tsx.SetOwnerNode(origin) // planner-side anchors default to the task root (origin fact)

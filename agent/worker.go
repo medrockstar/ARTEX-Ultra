@@ -377,6 +377,7 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 	tsx.SetEnrich(enr)                  // async DNS/HTTP auto-completion for assets this worker writes
 	tsx.SetNotifyFinding(notifyFinding) // report_finding 落库时当场唤醒 planner，带上「哪个意图+finding」
 	tsx.SetExperienceStore(as.DB())     // experience memory: cross-task recall/record (nil-guarded in tools)
+	tsx.SetExecutorStore(as.DB())       // remote executors: drive Kali/Parrot attack boxes (nil-guarded)
 	// base = built-in worker tools ∪ host tools (traffic) ∪ default tools (incl. Bash);
 	// then augment with the agent's visible skills/MCP. During the SDK settlement
 	// phase, Bash is hidden via Settlement.DisabledTools (no local gating needed).

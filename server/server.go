@@ -988,6 +988,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/tools/custom/{key}", s.pgDeleteCustomTool)
 	mux.HandleFunc("POST /api/settings/python/detect", s.pgDetectPython)
 	mux.HandleFunc("POST /api/tools/{key}/reset", s.pgResetTool)
+	// Remote executors (SSH attack boxes: Kali/Parrot/…) CRUD
+	mux.HandleFunc("GET /api/executors", s.pgListRemoteExecutors)
+	mux.HandleFunc("POST /api/executors", s.pgSaveRemoteExecutor)
+	mux.HandleFunc("DELETE /api/executors/{id}", s.pgDeleteRemoteExecutor)
 	// MCP CRUD
 	mux.HandleFunc("GET /api/mcp", s.pgListMCP)
 	mux.HandleFunc("POST /api/mcp", s.pgSaveMCP)

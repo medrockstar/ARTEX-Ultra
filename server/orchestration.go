@@ -163,6 +163,9 @@ func (s *Server) delegateToTask(ctx context.Context, in json.RawMessage, pick fu
 	delete(m, "task_id")
 	inner, _ := json.Marshal(m)
 	tsx := agent.NewToolSet(t.Store, "orchestrator")
+	if pg := s.m.PG(); pg != nil {
+		tsx.SetExecutorStore(pg) // remote executors: orchestrator can drive Kali/Parrot attack boxes
+	}
 	if s.m.Assets() != nil {
 		tsx.SetAssetStore(s.m.Assets(), s.m.Assets().Companies())
 	}

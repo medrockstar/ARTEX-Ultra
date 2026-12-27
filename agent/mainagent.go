@@ -116,6 +116,7 @@ func (m *MainAgent) Chat(ctx context.Context, taskID int64, mainSeg int, as *db.
 	if as != nil {
 		tsx.SetAssetStore(as, as.Companies())
 		tsx.SetExperienceStore(as.DB()) // experience memory: cross-task recall/record
+		tsx.SetExecutorStore(as.DB())  // remote executors: drive Kali/Parrot attack boxes (nil-guarded)
 	}
 	tsx.SetTaskID(taskID)
 	tsx.SetCoverageEnabled(as == nil || as.CoverageEnabled(taskID))

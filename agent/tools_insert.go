@@ -683,6 +683,8 @@ func (t *ToolSet) WorkerTools() []actool.CoreTool {
 		t.askMethodology(),
 		// 经验记忆（跨任务）：worker 是踩坑/验证手法的第一现场，验证成功/失败后随手沉淀。
 		t.recallExperience(), t.recordExperience(),
+		// 远程执行器：worker 是最需要重型攻击工具链的角色。
+		t.remoteExec(),
 		// 以下工具仍【不给】worker，只留给 planner/main（读上下文、跨 work 复盘是规划职责，
 		// worker 只做单条意图的执行与写回）：list_facts / list_companies / list_worker_traces。
 	}
@@ -708,6 +710,8 @@ func (t *ToolSet) MainAgentTools() []actool.CoreTool {
 		t.listUntestedAssets(),
 		// 经验记忆（跨任务）：人对话里也可查询/沉淀经验（供后续任务复用）。
 		t.recallExperience(), t.recordExperience(),
+		// 远程执行器：人也可以直接驱动攻击机。
+		t.remoteExec(),
 	}
 }
 

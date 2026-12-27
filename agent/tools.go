@@ -89,6 +89,9 @@ type ToolSet struct {
 	// the exploration tools it only needs the shared *db.DB handle. nil = the
 	// two tools report unavailable (seed-only catalog shell never sets it).
 	xp XPStore
+	// exec is the remote-executor registry (db/remote_executors.go) behind
+	// remote_exec. nil = the tool reports unavailable (catalog seed shell).
+	exec ExecutorStore
 	// notifyFinding, if set, wakes the task's planner when this run reports a finding,
 	// carrying (intentID, summary) so the round can spell out which intent found what.
 	// Wired for workers; nil elsewhere → falls back to notify (bare wake).
@@ -2066,5 +2069,7 @@ func (t *ToolSet) PlannerTools() []actool.CoreTool {
 		t.listUntestedAssets(),
 		// 经验记忆（跨任务）：规划时查同类目标的历史经验、沉淀新学到的通用经验。
 		t.recallExperience(), t.recordExperience(),
+		// 远程执行器：在 Kali/Parrot 攻击机上调用本地没有的重型工具链。
+		t.remoteExec(),
 	}
 }

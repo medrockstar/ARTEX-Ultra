@@ -2006,3 +2006,21 @@ CREATE TABLE IF NOT EXISTS agent_experience (
     UNIQUE (scope, kind, entry)
 );
 CREATE INDEX IF NOT EXISTS idx_agent_experience_scope ON agent_experience(scope, updated_at DESC);
+
+-- ---------------------------------------------------------------------------
+-- Remote executors: SSH attack boxes (Kali/Parrot/...) the agent's Bash tool
+-- can route commands to. auth holds a secretbox-sealed password (NULL = key
+-- auth via key_path); platform is informational (drives skill hints).
+CREATE TABLE IF NOT EXISTS remote_executors (
+    id          BIGSERIAL PRIMARY KEY,
+    name        TEXT NOT NULL UNIQUE,
+    host        TEXT NOT NULL,
+    port        INT NOT NULL DEFAULT 22,
+    username    TEXT NOT NULL,
+    auth        TEXT,
+    key_path    TEXT,
+    platform    TEXT NOT NULL DEFAULT 'generic',
+    enabled     BOOLEAN NOT NULL DEFAULT true,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
