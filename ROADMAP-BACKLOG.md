@@ -164,18 +164,9 @@ TLS unverified fallback sur macOS sans CA bundle (à durcir en prod),
 
 ## À FAIRE — REVUE CROISÉE 🚧 (avant rebuild de l'image)
 
-### 9. ⬜ Exclure les findings "disputed" du rapport final
-Le commit verify_finding a laissé un TODO dans db/schema.sql : le rapport final
-doit exclure les findings avec `disputed_at IS NOT NULL`.
-**Détail :** dans `report/findings.go`, filtrer les findings disputed (les lister
-dans une section "Non confirmés (exclu du rapport)" ou les exclure totalement).
-Vérifier comment report.go récupère les findings (liste complète ?).
-Cohérence avec la nouvelle couche i18n (chaînes déjà localisées).
-
-### 10. ⬜ Vérifier cohérence verify_finding ↔ i18n
-`agent/verify.go` et `report/i18n.go` ont été écrits par des agents différents.
-Vérifier : build global `go build ./...`, tous les tests (`go test ./...`),
-pas de conflit de noms dans db/findings.go.
+### 10. ✅ Vérifier cohérence verify_finding ↔ i18n — fait via build/tests
+`go build ./...` + `go test ./...` (agent, db, report) verts en conteneur
+golang:1.26 lors des vagues budget/rapport ; pas de conflit de noms.
 
 ### 11. ⬜ Vérifier le prompt worker (ligne chinoise ajoutée)
 `agent/worker.go` : la consigne "avant prove_goal, rejouer le PoC puis
@@ -383,3 +374,14 @@ paths approuvés étroits.
 5. **Traces** : toute action de l'agent est auditable via le journal hash-chainé
    (différenciateur ARTEX) — vos tests sur votre infra produisent une piste
    d'audit complète, c'est voulu.
+
+## DÉCISIONS PRISES (session du 27/12) 📌
+- **Méthodologie** : PTES en squelette + `methodology/*.md` éditables (format
+  vigil-style : frontmatter phases/tools/approval_required). En cours (subagent).
+- **RoE P0** : egress-scope deny-by-default (`security/scope/`, style T3MP3ST
+  "SCOPE DENIED" + matrice deny/ASK agent-taint). En cours (subagent).
+- **Stealth & evasion (red team)** : validé, RoE-gated — planifié APRÈS le RoE
+  enforcement (vague suivante).
+- **Item #9 disputed** : terminé (`beeb792`). **Item #10** : vérifié (build+tests verts).
+- **docs/competitive-analysis.md** : créé (`1527253`) — matrice XBOW/Pentera/
+  NodeZero/PentestGPT + 8 repos d'inspiration, différenciateurs, gaps G1-G8 ordonnés.
