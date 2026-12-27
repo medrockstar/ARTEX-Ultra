@@ -376,8 +376,11 @@ paths approuvés étroits.
    d'audit complète, c'est voulu.
 
 ## DÉCISIONS PRISES (session du 27/12) 📌
-- **Méthodologie** : PTES en squelette + `methodology/*.md` éditables (format
-  vigil-style : frontmatter phases/tools/approval_required). En cours (subagent).
+- **Méthodologie** : ✅ **moteur de phases PTES implémenté** (`88ba795`) — table
+  `task_phases` (10 phases, exit_note obligatoire pour "done", transitions
+  séquentielles, lock advisory PG), tool `ask_methodology` (status|note|advance),
+  squelette `methodology/*.md` éditable. Reste : **UI méthodologie (#2)** et
+  **génération de rapport alignée phases (#5)**.
 - **RoE P0** : egress-scope deny-by-default (`security/scope/`, style T3MP3ST
   "SCOPE DENIED" + matrice deny/ASK agent-taint). En cours (subagent).
 - **Stealth & evasion (red team)** : validé, RoE-gated — planifié APRÈS le RoE
