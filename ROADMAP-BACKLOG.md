@@ -350,14 +350,23 @@ paths approuvés étroits.
   qu'exhaustif ; le catalogue sert de source d'inspiration d'adapters.
 
 **Action items backlog issues de la synthèse** (fusionnées dans les vagues) :
-- [ ] (P0, wave RoE) egress-scope deny-by-default style T3MP3ST + matrice deny/ASK
+- [x] (P0, wave RoE) egress-scope deny-by-default style T3MP3ST + matrice deny/ASK
+  — **fait** (`2a57ff7`) : `security/scope/` manager per-task (hosts/CIDR/IPs),
+  extraction d'hosts du texte de commande pour les CLIs réseau, LLM endpoint +
+  loopback toujours autorisés, runs non-attribués (taskID=0) autorisés,
+  `ARTEX_SCOPE_ENFORCE=off` pour désactiver, wiring serveur (startup + début de
+  task via HostsByTask), enforcement dans le Bash host-mode du sandbox.
 - [ ] (Méthodologie #1) WORKFLOW.md frontmatter format phases/tools/approval_required
 - [ ] (Méthodologie #2) rôles MITRE par phase + needs: (grants) par rôle
 - [ ] (Rapport) citations finding → tool call dans le rapport + rapport signé
 - [ ] (Agent) wrapping anti-injection <artex:tool_result> des sorties d'outils
 - [ ] (Agent) pause d'approbation durable (style AiSOC) pour actions risquées
 - [ ] (Agent) hygiène prompt : refus des valeurs secret-shaped avant LLM
-- [ ] (Benchmark) verify-claims : scorecard re-dérivable des artifacts
+- [x] (Benchmark) verify-claims : scorecard re-dérivable des artifacts
+  — **fait** (`58e99eb`) : `benchmark/verify_claims.py` re-dérive les agrégats
+  par scénario depuis `benchmark/results/*.json`, cross-checks
+  success↔statut-confirmé, matched⊆all_findings, champs obligatoires,
+  require_evidence, comparaison aux lignes publiées de scorecard.md.
 - [ ] (Threat-watch) refuter panel avant proposition d'exploitation d'un PoC
 
 ## NOTES TECHNIQUES POUR LES TESTS SUR INFRA RÉELLE
@@ -381,8 +390,10 @@ paths approuvés étroits.
   séquentielles, lock advisory PG), tool `ask_methodology` (status|note|advance),
   squelette `methodology/*.md` éditable. Reste : **UI méthodologie (#2)** et
   **génération de rapport alignée phases (#5)**.
-- **RoE P0** : egress-scope deny-by-default (`security/scope/`, style T3MP3ST
-  "SCOPE DENIED" + matrice deny/ASK agent-taint). En cours (subagent).
+- **RoE P0** : ✅ **egress-scope deny-by-default livré** (`2a57ff7`) — manager
+  per-task dans `security/scope/`, extraction d'hosts du texte de commande,
+  enforcement au niveau du tool Bash host-mode, wiring serveur. Reste (durcissement
+  futur) : sandbox réseau par tâche (style strix).
 - **Stealth & evasion (red team)** : validé, RoE-gated — planifié APRÈS le RoE
   enforcement (vague suivante).
 - **Item #9 disputed** : terminé (`beeb792`). **Item #10** : vérifié (build+tests verts).
