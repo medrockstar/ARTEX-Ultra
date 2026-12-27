@@ -69,6 +69,13 @@ func AugmentTools(ctx context.Context, agentKey string, base []actool.CoreTool) 
 	for i, t := range out {
 		out[i] = guardPanic(t)
 	}
+	// Prompt-injection defense (G2): wrap every tool's results in the
+	// <artex:tool_result> untrusted-data envelope. Applied after guardPanic so
+	// it covers every tool the agent can reach — domain, SDK, MCP and skill.
+	// Skill instruction extras (Result.Extra) stay unwrapped: trusted content.
+	for i, t := range out {
+		out[i] = wrapTool(t)
+	}
 	return out, def, cleanup
 }
 

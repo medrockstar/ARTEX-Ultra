@@ -23,7 +23,25 @@ func workflowCall(t *testing.T, ctx context.Context, tool actool.CoreTool, input
 	if err != nil || r.IsError != wantError {
 		t.Fatalf("%s: error=%v result=%s", tool.Name(), err, r.Flatten())
 	}
-	return r.Flatten()
+	// Tools assembled through agent.AugmentTools carry the G2 untrusted-data
+	// envelope; tests want the raw payload underneath.
+	return stripResultEnvelope(r.Flatten())
+}
+
+// stripResultEnvelope removes the <artex:tool_result> wrapper agent.toolwrap
+// adds around tool results. No-op for unwrapped results.
+func stripResultEnvelope(s string) string {
+	const open, close_ = "<artex:tool_result", "</artex:tool_result>"
+	if !strings.HasPrefix(s, open) {
+		return s
+	}
+	if i := strings.Index(s, "\n"); i >= 0 {
+		s = s[i+1:]
+	}
+	if i := strings.LastIndex(s, close_); i >= 0 {
+		s = s[:i]
+	}
+	return strings.TrimRight(s, "\n")
 }
 
 func workflowTool(t *testing.T, tools []actool.CoreTool, name string) actool.CoreTool {
