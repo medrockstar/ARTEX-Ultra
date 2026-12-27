@@ -3,7 +3,9 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -430,6 +432,28 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 	if tc.DeadlineUnix > 0 {
 		settle = wrapupSettlementForTask("worker", []string{"Bash"}, clamped)
 	}
+	// Per-engagement budget (#44): read the task's budget + authoritative spend
+	// from the llm_usage ledger, seed the ctx carrier, and refuse the run outright
+	// when the ceiling is already spent (engine then marks the intent exhausted,
+	// exactly like a MaxTurns stop). Read errors never block a run (fail open).
+	budgetStarted := time.Now()
+	budgetSnap, budgetErr := w.taskBudget(ts, taskID)
+	if budgetErr != nil && !errors.Is(budgetErr, db.ErrTaskNotFound) {
+		log.Printf("[budget] task %d: state read failed (budget disabled for this run): %v", taskID, budgetErr)
+		budgetSnap = nil
+	}
+	ctx = withBudget(ctx, budgetSnap)
+	if budgetExceeded(ctx) {
+		log.Printf("[budget] task %d: run refused — %d/%d tokens already spent", taskID, budgetSnap.TokensUsed, *budgetSnap.TokenBudget)
+		if emit != nil {
+			emit(db.Activity{Kind: "budget_exceeded",
+				Summary: firstLine("Token 预算已用尽，run 拒绝启动：" + strconv.FormatInt(budgetSnap.TokensUsed, 10) + "/" + strconv.Itoa(*budgetSnap.TokenBudget), 200),
+				Detail:  budgetGateRefused,
+			})
+		}
+		budgetWrapUp(ctx, ts, taskID, budgetStarted, harness.ReasonMaxTurns)
+		return harness.ReasonMaxTurns, tsx.Writes(), nil
+	}
 	opts := agentcore.Options{
 		Provider:               w.prov,
 		SystemPrompt:           system,
@@ -536,5 +560,6 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 	// still settles (no external hard-timeout backstop needed). ctx itself carries only
 	// pause / planner kill / shutdown, which the engine distinguishes and re-queues/stops.
 	_, reason, err := captureRunSession(ctx, s, input, emitWrap)
+	budgetWrapUp(ctx, ts, taskID, budgetStarted, reason)
 	return reason, tsx.Writes(), err
 }

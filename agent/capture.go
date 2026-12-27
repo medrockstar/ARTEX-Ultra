@@ -43,6 +43,10 @@ func captureRunSession(ctx context.Context, s *agentcore.Session, input string, 
 	ctx, auditTrace := intercept.WithTrace(ctx, input, approvalHistory(s.Messages()))
 	defer auditTrace.Finish()
 	var reason harness.TerminalReason
+	// Per-engagement budget (#44): fold each cumulative usage reading into the
+	// ctx-carried state; crossing the ceiling fires one overrun alert. The run
+	// itself keeps going — the gate refuses the NEXT run, so settlement survives.
+	budgetTaskID, budgetEmit := budgetCaptureEnv(ctx, emit)
 	rec := func(r db.Activity) {
 		if r.Kind == "text" || r.Kind == "tool_result" {
 			auditTrace.Append(db.InterceptContextEntry{Kind: r.Kind, Tool: r.Tool, ToolUseID: r.ToolUseID, Text: r.Detail, IsError: r.IsError})
@@ -127,6 +131,7 @@ func captureRunSession(ctx context.Context, s *agentcore.Session, input string, 
 			if ev.Usage != nil {
 				u := *ev.Usage
 				lastUsage = &u
+				budgetObserve(ctx, budgetEmit, budgetTaskID, u)
 				rec(db.Activity{Kind: "usage",
 					InputTokens: &u.InputTokens, OutputTokens: &u.OutputTokens,
 					CacheReadTokens: &u.CacheReadTokens, CacheWriteTokens: &u.CacheWriteTokens})

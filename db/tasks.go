@@ -40,6 +40,10 @@ type Task struct {
 	CompletedAt        *time.Time `json:"completed_at,omitempty"` // 进入终态(done/failed/timeout)的时刻;非终态为 nil
 	// 任务级超时(见 docs/任务级超时与收尾设计.md)。
 	TimeoutSeconds int        `json:"timeout_seconds"`        // 0=不限时
+	// 任务级 token 预算(#44)。TokenBudget=nil=不限;TokensUsed 是 llm_usage 台账的
+	// 缓存汇总(收尾时刷新),权威总量始终以 llm_usage SUM 为准。
+	TokenBudget *int `json:"token_budget,omitempty"`
+	TokensUsed  int  `json:"tokens_used"`
 	FirstRunAt     *time.Time `json:"first_run_at,omitempty"` // 首次真正开始运行的时刻(非 created_at);nil=尚未运行
 	DeadlineAt     *time.Time `json:"deadline_at,omitempty"`  // = first_run_at + timeout_seconds;nil=不限或未运行
 	// planner 心跳触发间隔(秒)：距上轮 plan 结束/任务开始满该值且期间无触发 → 触发一轮。
@@ -98,6 +102,7 @@ const taskCompanyAssetSource = "company"
 var (
 	ErrTaskCompanyIDsInvalid = errors.New("invalid task company ids")
 	ErrTaskCompanyNotFound   = errors.New("task company not found")
+	ErrTaskNotFound          = errors.New("task not found")
 )
 
 // NormalizeTaskCompanyIDs validates IDs and removes duplicates while retaining
@@ -151,6 +156,9 @@ type TaskCreateOptions struct {
 	LLMProfileIDs        []int64
 	TimeoutSeconds       int
 	PlanHeartbeatSeconds int
+	// TokenBudget 是任务级 token 上限(#44);nil=不限。仅 API 创建路径可显式设置,
+	// 存进 tasks.token_budget,agent 运行时据此拒跑/告警。
+	TokenBudget *int
 	// CoverageEnabled 是「资产覆盖度功能」开关;nil=默认开(true)，让不关心该开关的创建
 	// 路径(编排 spawn、老 API)沿用原行为。仅 web 创建任务时可显式传 false 关闭。
 	CoverageEnabled *bool
@@ -226,9 +234,9 @@ VALUES ($1, 'fact', $2, 0, 'origin', 'system')`, expID, string(originPayload)); 
 		CoverageEnabled: coverageEnabled,
 	}
 	if err := tx.QueryRow(`
-INSERT INTO tasks(name, category_id, description, goal, exploration_id, llm_profile_id, active_llm_profile_id, timeout_seconds, plan_heartbeat_seconds, coverage_enabled)
-VALUES ($1,$2,$3,$4,$5,$6,$6,$7,$8,$9)
-RETURNING id, status, paused, created_at`, opts.Name, opts.CategoryID, description, goal, expID, active, opts.TimeoutSeconds, opts.PlanHeartbeatSeconds, coverageEnabled).Scan(&t.ID, &t.Status, &t.Paused, &t.CreatedAt); err != nil {
+INSERT INTO tasks(name, category_id, description, goal, exploration_id, llm_profile_id, active_llm_profile_id, timeout_seconds, plan_heartbeat_seconds, coverage_enabled, token_budget)
+VALUES ($1,$2,$3,$4,$5,$6,$6,$7,$8,$9,$10)
+RETURNING id, status, paused, created_at`, opts.Name, opts.CategoryID, description, goal, expID, active, opts.TimeoutSeconds, opts.PlanHeartbeatSeconds, coverageEnabled, opts.TokenBudget).Scan(&t.ID, &t.Status, &t.Paused, &t.CreatedAt); err != nil {
 		return nil, err
 	}
 	if err := insertTaskRelations(tx, t.ID, opts.SourceTaskIDs); err != nil {
@@ -344,11 +352,11 @@ func insertTaskLLMProfiles(tx *sql.Tx, taskID int64, profileIDs []int64) error {
 
 const taskCols = `id, COALESCE(name,''), category_id,
 COALESCE((SELECT category.name FROM task_categories category WHERE category.id=tasks.category_id),''),
-description, goal, exploration_id, status, paused, queued, queued_at, COALESCE(queue_mode,''), llm_profile_id, active_llm_profile_id, COALESCE(parent_ref,''), pinned_at, created_at, completed_at, COALESCE(timeout_seconds,0), COALESCE(plan_heartbeat_seconds,300), COALESCE(coverage_enabled,true), first_run_at, deadline_at`
+description, goal, exploration_id, status, paused, queued, queued_at, COALESCE(queue_mode,''), llm_profile_id, active_llm_profile_id, COALESCE(parent_ref,''), pinned_at, created_at, completed_at, COALESCE(timeout_seconds,0), COALESCE(plan_heartbeat_seconds,300), COALESCE(coverage_enabled,true), first_run_at, deadline_at, token_budget, tokens_used`
 
 func scanTask(sc interface{ Scan(...any) error }) (*Task, error) {
 	var t Task
-	if err := sc.Scan(&t.ID, &t.Name, &t.CategoryID, &t.CategoryName, &t.Description, &t.Goal, &t.ExplorationID, &t.Status, &t.Paused, &t.Queued, &t.QueuedAt, &t.QueueMode, &t.LLMProfileID, &t.ActiveLLMProfileID, &t.ParentRef, &t.PinnedAt, &t.CreatedAt, &t.CompletedAt, &t.TimeoutSeconds, &t.PlanHeartbeatSeconds, &t.CoverageEnabled, &t.FirstRunAt, &t.DeadlineAt); err != nil {
+	if err := sc.Scan(&t.ID, &t.Name, &t.CategoryID, &t.CategoryName, &t.Description, &t.Goal, &t.ExplorationID, &t.Status, &t.Paused, &t.Queued, &t.QueuedAt, &t.QueueMode, &t.LLMProfileID, &t.ActiveLLMProfileID, &t.ParentRef, &t.PinnedAt, &t.CreatedAt, &t.CompletedAt, &t.TimeoutSeconds, &t.PlanHeartbeatSeconds, &t.CoverageEnabled, &t.FirstRunAt, &t.DeadlineAt, &t.TokenBudget, &t.TokensUsed); err != nil {
 		return nil, err
 	}
 	t.Pinned = t.PinnedAt != nil
@@ -651,4 +659,65 @@ DELETE FROM assets a USING deletable d WHERE a.id=d.id`, id, expID)
 		return result, err
 	}
 	return result, tx.Commit()
+}
+
+// SetTokenBudget sets (budget>0) or clears (budget<=0 / nil) a task's token
+// ceiling. Admin/API-only: the agent reads it at run start.
+func (d *DB) SetTokenBudget(id int64, budget *int) error {
+	if budget != nil && *budget <= 0 {
+		budget = nil
+	}
+	_, err := d.Exec(`UPDATE tasks SET token_budget=$2 WHERE id=$1`, id, budget)
+	return err
+}
+
+// TaskBudgetSnapshot is the authoritative per-task budget state read straight
+// from the llm_usage ledger (never the cached rollup).
+type TaskBudgetSnapshot struct {
+	TokenBudget *int  // nil = unlimited
+	TokensUsed  int64 // SUM over llm_usage (input+output, cache excluded)
+	Findings    int64
+	VerifiedFnd int64 // findings with verified_at set
+}
+
+// TaskBudgetState reads the task's budget and its authoritative usage totals.
+// Missing task → ErrTaskNotFound (caller decides how to surface it).
+func (d *DB) TaskBudgetState(taskID int64) (*TaskBudgetSnapshot, error) {
+	s := &TaskBudgetSnapshot{}
+	err := d.QueryRow(`SELECT token_budget FROM tasks WHERE id=$1`, taskID).Scan(&s.TokenBudget)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrTaskNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	// llm_usage.task_id is TEXT; findings.task_id is BIGINT.
+	if err := d.QueryRow(`SELECT COALESCE(sum(input_tokens+output_tokens),0) FROM llm_usage WHERE COALESCE(task_id,'')=$1`,
+		strconv.FormatInt(taskID, 10)).Scan(&s.TokensUsed); err != nil {
+		return nil, err
+	}
+	if err := d.QueryRow(`SELECT count(*), count(*) FILTER (WHERE verified_at IS NOT NULL)
+FROM findings WHERE task_id=$1`, taskID).Scan(&s.Findings, &s.VerifiedFnd); err != nil {
+		return nil, err
+	}
+	return s, nil
+}
+
+// RecordBudgetReport refreshes tasks.tokens_used from the ledger and appends one
+// budget_report row (ROI = verified findings / tokens). Best-effort by callers:
+// a lost report row must never break a run's wrap-up.
+func (d *DB) RecordBudgetReport(taskID int64, tokenBudget *int, tokensUsed, durationSeconds, findings, verified int64, overrun bool) error {
+	tx, err := d.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`UPDATE tasks SET tokens_used=$2 WHERE id=$1`, taskID, tokensUsed); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`INSERT INTO budget_report(task_id, token_budget, tokens_used, duration_seconds, findings_count, verified_findings_count, overrun)
+VALUES ($1,$2,$3,$4,$5,$6,$7)`, taskID, tokenBudget, tokensUsed, durationSeconds, findings, verified, overrun); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
