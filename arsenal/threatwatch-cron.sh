@@ -4,7 +4,10 @@
 # Or via docker-compose.threatwatch.yml (service threatwatch-cron).
 #
 # 1. Runs cve-watch.py (NVD + KEV + Exploit-DB + GitHub PoC search)
-# 2. Writes new-CVE alerts into threatwatch/alerts/ for the agent to read at task start
+# 2. Runs self-watch.py (CVEs against OUR OWN stack: go.mod, npm, embedded
+#    tools, upstream Autumn-27/ARTEX releases)
+# 3. Writes new-CVE alerts into threatwatch/alerts/ and self-watch alerts into
+#    threatwatch/selfwatch/alerts/ for the agent to read at task start
 
 set -euo pipefail
 
@@ -28,7 +31,13 @@ else
     python3 "$BASE_DIR/arsenal/bin/cve-watch.py" --min-cvss 7.0 --days 2 >> "$LOG_FILE" 2>&1
 fi
 
-# Keep the last 30 alert files
+# Product self-watch: our own dependencies + embedded tooling + upstream.
+python3 "$BASE_DIR/arsenal/bin/self-watch.py" >> "$LOG_FILE" 2>&1
+
+# Keep the last 30 alert files (global watch)
 ls -t "$TW_DIR/alerts"/alert-*.md 2>/dev/null | tail -n +31 | xargs -r rm -f
+
+# Keep the last 30 alert files (product self-watch)
+ls -t "$TW_DIR/selfwatch/alerts"/alert-*.md 2>/dev/null | tail -n +31 | xargs -r rm -f
 
 echo "=== done $(date -u +%FT%TZ) ===" >> "$LOG_FILE"

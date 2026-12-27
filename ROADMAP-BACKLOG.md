@@ -2,7 +2,7 @@
 
 > Fichier de suivi vivant : chaque item non fait / restant est noté ici avec le détail.
 > Branch de travail : `feature/supercharged` — Repo : ARTEX-Ultra (fork AGPL-3.0 d'Autumn-27/ARTEX)
-> Date de dernière mise à jour : 2026-12-26
+> Date de dernière mise à jour : 2026-12-27
 
 ---
 
@@ -159,6 +159,29 @@ Tests réels : 50 CVEs collectées, 1867 KEV, PoC CVE-2024-3400 capturé.
 **Limites connues :** NVD 5 req/30s (throttle intégré), GitHub 10 req/min,
 TLS unverified fallback sur macOS sans CA bundle (à durcir en prod),
 `kev` dégradé silencieux si CISA injoignable.
+
+### 8undecies. Veille produit (self-watch de notre propre stack) — commit `selfwatch`
+`arsenal/bin/self-watch.py` (stdlib only, aucune clé API) : surveille NOTRE stack —
+- Go : tous les modules de `go.mod` (directs + indirects) via OSV.dev querybatch,
+  version matchée exactement (le "v" stripé) ;
+- npm : `web/package.json` (dependencies + devDependencies), ranges réduits à la
+  version de base (`^16.2.9` → 16.2.9) pour éviter le bruit des advisories
+  historiques ;
+- CISA KEV : croise chaque CVE trouvée — les KEV passent en tête d'alerte
+  (activement exploité = priorité max) ;
+- Outils offensifs embarqués (nuclei, httpx, subfinder, naabu, ffuf, metasploit,
+  nmap, sqlmap) : dernière release upstream via GitHub API — détecte les nouveaux
+  upstream et les repos sans /releases/latest (metasploit, nmap → tags) ;
+- Upstream Autumn-27/ARTEX : drift de releases visible.
+Sorties dans `arsenal/threatwatch/selfwatch/` : `inventory.json` (état),
+`latest.json` (rapport consolidé), `alerts/alert-<stamp>.md` (seulement si du
+nouveau), `osv-cache/` (cache disque des records OSV, rafraîchi si >12h ou vide).
+Wired dans `arsenal/threatwatch-cron.sh` (passe 2 du cron quotidien).
+Premier run réel : **17 vulns Go + 28 npm détectées, dont 1 KEV** (GO-2026-6888
+brotli < 1.2.7, excessive memory allocation — notre image embarque brotli 1.2.1)
+et notamment 8 advisories `golang.org/x/net` (HTTP/2 exhaustion…) + RCE Next.js
+SVG-image-optimization (GHSA-2464-fhr4-w9xw, fixed 16.4.1) sur notre web UI.
+PoC code jamais exécuté par le watcher (même politique que cve-watch.py).
 
 ---
 
