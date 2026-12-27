@@ -108,6 +108,8 @@ import type {
   TaskArchivePage,
   TaskAssetMutation,
   TaskAssetScopeMutation,
+  TaskPhase,
+  TaskPhaseStatus,
   TaskCategory,
   TaskConstraint,
   TaskGoal,
@@ -305,6 +307,18 @@ export const api = {
   // ---- tasks ----
   tasks: () =>
     get<{ tasks: Task[]; active: string }>("/tasks").then((r) => ({ tasks: arr(r.tasks), active: r.active ?? "" })),
+  // ---- methodology (PTES phase pipeline) ----
+  methodologyPhases: (taskId: string) =>
+    get<{ phases: TaskPhase[] }>(`/methodology/phases?task_id=${encodeURIComponent(taskId)}`).then((r) => ({
+      phases: arr(r.phases),
+    })),
+  methodologyPhaseStatus: (taskId: string, phaseKey: string, status: TaskPhaseStatus, exitNote = "") =>
+    post<{ phases: TaskPhase[] }>("/methodology/phase-status", {
+      task_id: Number(taskId),
+      phase_key: phaseKey,
+      status,
+      exit_note: exitNote,
+    }).then((r) => ({ phases: arr(r.phases) })),
   task: (id: string) => get<Task>(`/tasks/${encodeURIComponent(id)}`),
   createTask: (input: {
     name?: string;

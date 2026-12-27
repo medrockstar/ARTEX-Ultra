@@ -178,6 +178,7 @@
       "skills": "スキル",
       "sync": "資産同期",
       "tasks": "タスク",
+      "methodology": "方法論",
       "tools": "ツール",
       "traffic": "トラフィック",
       "workspace": "ワークスペース",
@@ -4179,5 +4180,48 @@
     "time": "日時",
     "empty": "記録された判定はまだありません。",
     "saved": "実行ポリシーを保存しました。"
+  },
+  "methodologyPage": {
+    "title": "エンゲージメント方法論",
+    "subtitle": "タスクごとの PTES フェーズパイプライン — 開始、終了根拠を添えて完了、またはスキップ。",
+    "taskPlaceholder": "タスクを選択…",
+    "refresh": "更新",
+    "loading": "読み込み中…",
+    "noTasks": "利用可能なタスクがありません。先にタスクを作成してください。",
+    "empty": "このタスクには方法論フェーズがありません。",
+    "colPhase": "フェーズ",
+    "colStatus": "ステータス",
+    "colEntered": "開始",
+    "colExited": "終了",
+    "colExitNote": "終了根拠",
+    "start": "開始",
+    "close": "完了",
+    "skip": "スキップ",
+    "editNote": "根拠を編集",
+    "statusUpdated": "フェーズステータスを更新しました",
+    "closeTitle": "フェーズ完了: {phase}",
+    "closeTitleFallback": "フェーズ完了",
+    "closeDescription": "フェーズを完了するには終了根拠（終了条件を満たした証拠）が必要です。先行フェーズはすべて完了している必要があります。",
+    "notePlaceholder": "終了条件をどのように満たしたか記述してください…",
+    "cancel": "キャンセル",
+    "confirmClose": "フェーズ完了",
+    "phase": {
+      "preengagement": "事前準備",
+      "recon": "情報収集",
+      "enum": "列挙",
+      "vuln-analysis": "脆弱性分析",
+      "exploitation": "エクスプロイト",
+      "post-exploit": "ポストエクスプロイト",
+      "privesc": "権限昇格",
+      "lateral": "ラテラルムーブメント",
+      "looting": "データ収集",
+      "reporting": "レポーティング"
+    },
+    "status": {
+      "pending": "未着手",
+      "active": "進行中",
+      "done": "完了",
+      "skipped": "スキップ"
+    }
   }
 }

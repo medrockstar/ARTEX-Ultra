@@ -28,6 +28,7 @@ import type {
   TaskAssetMutation,
   TaskAssetScopeMutation,
   TaskCategory,
+  TaskPhase,
   TaskLLMResolution,
   TaskScopeRow,
   TaskTemplate,
@@ -37,6 +38,31 @@ import type {
 import * as D from "./data";
 
 const delay = (ms = 120) => new Promise((r) => setTimeout(r, ms));
+
+// Methodology phase state per mock task id. Seeded lazily so demo tasks that
+// never opened the methodology page carry no phase rows (page shows empty state).
+const METHODOLOGY_PHASE_KEYS = [
+  "preengagement", "recon", "enum", "vuln-analysis", "exploitation",
+  "post-exploit", "privesc", "lateral", "looting", "reporting",
+];
+const mockPhaseState: Record<string, TaskPhase[]> = {};
+
+function mockPhasesFor(taskID: string): TaskPhase[] {
+  if (!taskID) return [];
+  if (!mockPhaseState[taskID]) {
+    mockPhaseState[taskID] = METHODOLOGY_PHASE_KEYS.map((key, i) => ({
+      id: i + 1,
+      task_id: Number.isNaN(Number(taskID)) ? -1 : Number(taskID),
+      phase_key: key,
+      status: i === 0 ? "active" : "pending",
+      entered_at: i === 0 ? new Date().toISOString() : null,
+      exited_at: null,
+      exit_note: "",
+      position: i + 1,
+    }));
+  }
+  return mockPhaseState[taskID];
+}
 
 // Requests mutate a runtime copy, never the exported fixtures. This keeps module
 // initialization deterministic for tests/HMR while preserving state across mock calls.
@@ -1041,6 +1067,31 @@ export async function mockHandle<T>(method: string, rawPath: string, body?: Body
 
 function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Record<string, unknown>): unknown {
   const task = q.get("task") ?? undefined;
+
+  // ── 方法论阶段(PTES pipeline) ────────────────────────────────────────────
+  // 后端 db/methodology.go 的 10 阶段状态机在 demo 里的镜像:mockTasks 中每个
+  // 任务独立维护一份阶段状态,转换规则(顺序性、done 需 exit_note)由后端守护,
+  // 这里只做宽松模拟,保证页面演示可用。
+  if (path === "/methodology/phases" && m === "GET") {
+    return { phases: mockPhasesFor(q.get("task_id") ?? "") };
+  }
+  if (path === "/methodology/phase-status" && m === "POST") {
+    const taskID = String(b.task_id ?? "");
+    const phaseKey = String(b.phase_key ?? "");
+    const status = String(b.status ?? "");
+    const phases = mockPhasesFor(taskID);
+    const target = phases.find((p) => p.phase_key === phaseKey);
+    if (!target) throw new Error("methodology phase not found for task");
+    if (status === "done" && !String(b.exit_note ?? "").trim()) {
+      throw new Error("phase cannot be closed without exit_note");
+    }
+    target.status = status as TaskPhase["status"];
+    const now = new Date().toISOString();
+    if (status === "active" && !target.entered_at) target.entered_at = now;
+    if (status === "done") target.exited_at = now;
+    if (String(b.exit_note ?? "").trim()) target.exit_note = String(b.exit_note);
+    return { phases };
+  }
 
   if (path === "/chat/mentions" && m === "GET") {
     const kind = q.get("kind") ?? "";

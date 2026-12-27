@@ -178,6 +178,7 @@
       "skills": "技能",
       "sync": "资产同步",
       "tasks": "任务",
+      "methodology": "方法论",
       "tools": "工具",
       "traffic": "流量",
       "workspace": "工作空间",
@@ -4179,5 +4180,48 @@
     "time": "时间",
     "empty": "暂无决策记录。",
     "saved": "运行策略已保存。"
+  },
+  "methodologyPage": {
+    "title": "执行方法论",
+    "subtitle": "每个任务的 PTES 阶段流水线——开始、附退出依据关闭或跳过。",
+    "taskPlaceholder": "选择任务…",
+    "refresh": "刷新",
+    "loading": "加载中…",
+    "noTasks": "暂无可用任务，请先创建任务。",
+    "empty": "该任务暂无方法论阶段。",
+    "colPhase": "阶段",
+    "colStatus": "状态",
+    "colEntered": "开始",
+    "colExited": "结束",
+    "colExitNote": "退出依据",
+    "start": "开始",
+    "close": "关闭",
+    "skip": "跳过",
+    "editNote": "编辑依据",
+    "statusUpdated": "阶段状态已更新",
+    "closeTitle": "关闭阶段：{phase}",
+    "closeTitleFallback": "关闭阶段",
+    "closeDescription": "关闭阶段必须填写退出依据（即满足该阶段退出准则的证明），且前置阶段须全部已关闭。",
+    "notePlaceholder": "说明退出准则如何满足…",
+    "cancel": "取消",
+    "confirmClose": "关闭阶段",
+    "phase": {
+      "preengagement": "前期准备",
+      "recon": "信息收集",
+      "enum": "枚举",
+      "vuln-analysis": "漏洞分析",
+      "exploitation": "漏洞利用",
+      "post-exploit": "后渗透",
+      "privesc": "权限提升",
+      "lateral": "横向移动",
+      "looting": "数据获取",
+      "reporting": "报告"
+    },
+    "status": {
+      "pending": "待处理",
+      "active": "进行中",
+      "done": "已完成",
+      "skipped": "已跳过"
+    }
   }
 }

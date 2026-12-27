@@ -791,6 +791,8 @@ func (s *Server) Handler() http.Handler {
 
 	mux.HandleFunc("GET /api/tasks", s.listTasks)
 	mux.HandleFunc("POST /api/tasks", s.createTask)
+	mux.HandleFunc("GET /api/methodology/phases", s.methodologyPhases)
+	mux.HandleFunc("POST /api/methodology/phase-status", s.methodologyPhaseStatus)
 	mux.HandleFunc("GET /api/task-categories", s.pgListTaskCategories)
 	mux.HandleFunc("POST /api/task-categories", s.pgCreateTaskCategory)
 	mux.HandleFunc("PATCH /api/task-categories/{id}", s.pgRenameTaskCategory)
@@ -2375,7 +2377,17 @@ func (s *Server) findingsExport(w http.ResponseWriter, r *http.Request) {
 	switch format {
 	case "md-single":
 		setDownload("text/markdown; charset=utf-8", "findings-"+stamp+".md")
-		_, _ = w.Write([]byte(report.FindingsMarkdown(fs, now)))
+		md := report.FindingsMarkdown(fs, now)
+		// Engagement methodology section: the PTES phase pipeline of the task
+		// the filtered findings belong to. Emitted only when the task has
+		// phase rows (and exactly one source task) so unrelated exports stay
+		// byte-identical.
+		if taskID := phasesTaskID(fs); taskID > 0 {
+			if phases := s.exportTaskPhases(taskID); len(phases) > 0 {
+				md += report.FindingsPhasesMarkdown(phases)
+			}
+		}
+		_, _ = w.Write([]byte(md))
 	case "md-zip":
 		path := filepath.Join(stage, "findings.zip")
 		if err := buildFindingsEvidenceZip(path, fs, stage, now); err != nil {

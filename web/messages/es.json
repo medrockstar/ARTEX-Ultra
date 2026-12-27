@@ -178,6 +178,7 @@
       "skills": "Skills",
       "sync": "Sincronización de activos",
       "tasks": "Tareas",
+      "methodology": "Metodología",
       "tools": "Herramientas",
       "traffic": "Tráfico",
       "workspace": "Espacio de trabajo",
@@ -4179,5 +4180,48 @@
     "time": "Hora",
     "empty": "Aún no hay decisiones registradas.",
     "saved": "Política de ejecución guardada."
+  },
+  "methodologyPage": {
+    "title": "Metodología del engagement",
+    "subtitle": "Pipeline de fases PTES por tarea: inicia, cierra con nota de salida u omite.",
+    "taskPlaceholder": "Selecciona una tarea…",
+    "refresh": "Actualizar",
+    "loading": "Cargando…",
+    "noTasks": "No hay tareas disponibles. Crea una tarea primero.",
+    "empty": "Esta tarea no tiene fases de metodología.",
+    "colPhase": "Fase",
+    "colStatus": "Estado",
+    "colEntered": "Inicio",
+    "colExited": "Fin",
+    "colExitNote": "Nota de salida",
+    "start": "Iniciar",
+    "close": "Cerrar",
+    "skip": "Omitir",
+    "editNote": "Editar nota",
+    "statusUpdated": "Estado de la fase actualizado",
+    "closeTitle": "Cerrar fase: {phase}",
+    "closeTitleFallback": "Cerrar fase",
+    "closeDescription": "Cerrar una fase requiere una nota de salida: la prueba de que se cumplieron sus criterios de salida. Todas las fases anteriores deben estar cerradas.",
+    "notePlaceholder": "Describe cómo se cumplieron los criterios de salida…",
+    "cancel": "Cancelar",
+    "confirmClose": "Cerrar fase",
+    "phase": {
+      "preengagement": "Preactuación",
+      "recon": "Reconocimiento",
+      "enum": "Enumeración",
+      "vuln-analysis": "Análisis de vulnerabilidades",
+      "exploitation": "Explotación",
+      "post-exploit": "Postexplotación",
+      "privesc": "Escalada de privilegios",
+      "lateral": "Movimiento lateral",
+      "looting": "Recolección de datos",
+      "reporting": "Informes"
+    },
+    "status": {
+      "pending": "Pendiente",
+      "active": "En curso",
+      "done": "Completada",
+      "skipped": "Omitida"
+    }
   }
 }

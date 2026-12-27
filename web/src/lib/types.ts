@@ -99,6 +99,21 @@ export interface TaskArchiveTokenStats {
   cache_write_tokens?: number;
 }
 
+// TaskPhase is one row of task_phases — a single methodology phase of one
+// engagement (canonical PTES pipeline). Mirrors db.TaskPhase.
+export type TaskPhaseStatus = "pending" | "active" | "done" | "skipped";
+
+export interface TaskPhase {
+  id: number;
+  task_id: number;
+  phase_key: string;
+  status: TaskPhaseStatus;
+  entered_at?: string | null;
+  exited_at?: string | null;
+  exit_note: string;
+  position: number;
+}
+
 export interface TaskArchive {
   id: number;
   task_id: number;

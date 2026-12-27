@@ -178,6 +178,7 @@
       "skills": "Skills",
       "sync": "Asset sync",
       "tasks": "Tasks",
+      "methodology": "Methodology",
       "tools": "Tools",
       "traffic": "Traffic",
       "workspace": "Workspace",
@@ -4179,5 +4180,48 @@
     "time": "Time",
     "empty": "No decisions recorded yet.",
     "saved": "Runtime policy saved."
+  },
+  "methodologyPage": {
+    "title": "Engagement Methodology",
+    "subtitle": "PTES phase pipeline per task — start, close with an exit note, or skip.",
+    "taskPlaceholder": "Select a task…",
+    "refresh": "Refresh",
+    "loading": "Loading…",
+    "noTasks": "No tasks available. Create a task first.",
+    "empty": "No methodology phases found for this task.",
+    "colPhase": "Phase",
+    "colStatus": "Status",
+    "colEntered": "Entered",
+    "colExited": "Exited",
+    "colExitNote": "Exit note",
+    "start": "Start",
+    "close": "Close",
+    "skip": "Skip",
+    "editNote": "Edit note",
+    "statusUpdated": "Phase status updated",
+    "closeTitle": "Close phase: {phase}",
+    "closeTitleFallback": "Close phase",
+    "closeDescription": "Closing a phase requires an exit note — the proof its exit criteria were met. Every earlier phase must already be closed.",
+    "notePlaceholder": "Describe how the exit criteria were met…",
+    "cancel": "Cancel",
+    "confirmClose": "Close phase",
+    "phase": {
+      "preengagement": "Pre-engagement",
+      "recon": "Reconnaissance",
+      "enum": "Enumeration",
+      "vuln-analysis": "Vulnerability Analysis",
+      "exploitation": "Exploitation",
+      "post-exploit": "Post-Exploitation",
+      "privesc": "Privilege Escalation",
+      "lateral": "Lateral Movement",
+      "looting": "Looting",
+      "reporting": "Reporting"
+    },
+    "status": {
+      "pending": "Pending",
+      "active": "Active",
+      "done": "Done",
+      "skipped": "Skipped"
+    }
   }
 }
