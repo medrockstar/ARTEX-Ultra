@@ -339,6 +339,178 @@ paths approuvés étroits.
 6. **Arsenal à deux vitesses** : tools sûrs par défaut, tools dangereux opt-in
    derrière des paths étroits — même logique que les grants vigil.
 
+### Decepticon (BitterSecurity/Decepticon, Apache-2.0) — agent Red Team autonome (25.2k★, 98.08% XBOW)
+**Faits :** CLI + Docker Compose (LiteLLM/Postgres/Neo4j/Skill-REST/LangGraph→Rust
+"Quantum" en cours + sandbox Kali) ; 16 agents spécialisés par phase de kill-chain,
+**contexte frais par objectif** (pas d'accumulation) ; OPPLAN = DAG versionné
+(objectifs bornés, prerequis `blocked_by`/`any_of`/`required_fact_ids`, ready
+frontier, `revoke_plan_fact` invalide transitivement) ; workflows métier
+séparés des capacités (WORKFLOW.md vs SKILL.md, pin hash/version sur le thread)
+; knowledge graph Neo4j typé (kg_add_node/edge, plan_attack_chains, ingests
+SARIF/nmap/nuclei) ; deux réseaux (management vs sandbox-net), spécialistes
+dynamiques (BloodHound, Sliver C2, REA/Ghidra) spawnés à la demande ;
+**98.08% XBOW (102/104)**, L1 100% · L2 98% · L3 87.5%, leaderboard public.
+**Défenses runtime** (le plus intéressant) :
+1. **RoE machine-enforcement compilé** : `plan/roe.json` `machine_enforcement`
+   → OpenShell SandboxPolicy compilé à la création du sandbox (borné dès la
+   naissance, recheck avant chaque exécution, changement de RoE = révocation) ;
+   in_scope vide = erreur de compile ; out_of_scope ∩ in_scope = erreur ;
+   refus fail-closed si config absente/malformée (`MachineEnforcement()`
+   non-configuré par construction) ; la couche applicative de check de cible a
+   été **retirée** — OpenShell est la seule autorité réseau.
+2. **Time windows** : pauses exécution hors `authorized_windows`/dans
+   `blackout_windows`, interrupt résumable + `time-window-resume --watch`
+   ; engagements schedulés cron (reassess=cycle frais / campaign=thread
+   continu).
+3. **Anti-injection en 3 couches** : enveloppe `<UNTRUSTED_TOOL_OUTPUT
+   origin=... risk=... categories=...>` sur 62 tools (provenance machine-
+   lisible) + détection heuristique 8 catégories (instruction-override,
+   role-hijack, tool-call-hijack, exfil-markdown, system-prompt-leak,
+   cypher-injection, shell-injection-hint, invisible-text/zero-width) +
+   bloc `<UNTRUSTED_OUTPUT_POLICY>` dans le system prompt (5 règles :
+   DATA-not-COMMANDS, cite-don't-paraphrase, risk=high interdit les appels
+   mutateurs sans justification hors-enveloppe, altération d'enveloppe =
+   escalade) ; ledger JSONL forensique par engagement (quarantaine observée,
+   pas bloquante).
+4. **HITL opt-in** (`DECEPTICON_HITL__ENABLED`) : policy déclarative
+   (technique_tag ATT&CK ou tool_pattern regex, timeout, default_on_timeout=
+   deny) ; transport fichier `approvals/requests.jsonl`+`decisions.jsonl`
+   (durable) ; **redaction des secrets** dans les args des ApprovalRequest
+   (noms secret-shaped + patterns dans le texte : password=, --token,
+   user:pass@host, Authorization/Cookie, clés privées) — c'est l'ancêtre
+   direct de notre hygiène de prompt G2 en attente.
+5. **Slots safety-critiques** : les plugins ne peuvent remplacer untrusted-
+   output/prompt-injection-shield/engagement-context que si
+   `DECEPTICON_ALLOW_SAFETY_OVERRIDES=1` (gate anti-subversion silencieuse).
+6. **Budget** : caps engagement/agent en USD via LiteLLM /spend/tags,
+   soft-warn 70%, blocage LLM (pas les tools) — mêmes limites que notre #44
+   (app-layer assumée, fail-open partiel sur erreur de lookup).
+7. **Chaîne de custody des preuves** : `seal_evidence`/`verify_evidence`
+   HMAC-SHA-256 (`DECEPTICON_AUDIT_HMAC_KEY`) sur le manifest des artifacts —
+   à comparer à notre journal hash-chainé.
+**Ce qu'on en tire pour ARTEX :**
+1. **HITL = notre pause d'approbation durable** (en cours) : Decepticon
+   confirme le design — policy déclarative + transport persistant + deny par
+   défaut au timeout. Notre intercept_pending est déjà supérieur (DB, badge,
+   page d'approbation, timeout par règle) ; il nous manque le **sweep zombie
+   au restart** et la **mémoire d'approbation** (recall par empreinte) —
+   implémentation en cours.
+2. **Redaction des secrets dans les approuvals ET les enveloppes d'outils** :
+   notre wrapping G2 (`137c427`) n'a pas la couche redaction ; ajouter la
+   redaction secret-shaped AVANT envoi LLM (item backlog déjà noté).
+3. **Ledger de quarantaine** : nos signaux `policy.ScanContent` inline pourraient
+   aussi alimenter une entrée auditable par engagement (correlate avec journal
+   hash-chainé).
+4. **RoE compilé au niveau sandbox** : leur OpenShell compile le RoE en policy
+   réseau bornée à la création ; notre egress-scope (`2a57ff7`) fait
+   l'extraction par commande (best-effort). Leur message : **préférence pour
+   l'enforcement au niveau sandbox natif** quand on durcira le sandbox réseau
+   par tâche (strix-style), la couche applicative restant en filet.
+5. **OPPLAN DAG avec prerequis par faits** : notre moteur de phases PTES
+   (`88ba795`) est séquentiel ; une montée en gamme future = objectifs bornés
+   avec prerequis `blocked_by`/`any_of`/`required_fact_ids` et invalidation
+   transitive. C'est le différenciateur principal de leur 98% XBOW (plan DAG
+   + contexte frais + KG).
+6. **Contexte frais par objectif** : nos workers ARTEX partagent la mémoire
+   de tâche ; Decepticon spawn un agent par objectif avec seulement
+   objectif+RoE+findings. Réduire le bruit de contexte par phase est
+   compatible avec notre architecture (nouvelle session worker par phase).
+7. **Workflows métier séparés des skills** : WORKFLOW.md (processus, stages,
+   rôles) vs SKILL.md (recettes techniques) — notre methodology/*.md joue déjà
+   le rôle WORKFLOW ; garder la séparation claire.
+8. **Time windows RoE** : ajout naturel à notre RoE — fenêtres autorisées/
+   blackouts par tâche, pause résumable au lieu d'un refus brutal.
+9. **Schedulés** : reassess (cycle frais périodique) vs campaign (thread
+   continu) — s'articule avec notre threat-watch continu.
+
+### vulnerator-ai (irraz/vulnerator-ai, MIT) — OODA pentest agent (407★, déc. 2026)
+**Faits :** stack docker-compose 9 services, architecture **minimaliste assumée** :
+Hermes (NousResearch/hermes-agent v0.23.6) = cerveau OODA, pas de core/API/UI au
+milieu — l'agent parle **directement** aux MCPs (kali-mcp :8900 avec 21 outils
+nmap/nuclei/ffuf/sqlmap/prowler + plane d'artefacts :8901, playwright-mcp :8931
+Chromium headless, Caido :8080 en interne via GraphQL — proxy interceptant +
+Replay + HTTPQL + Automate fuzzing + interception). Modèle mistral-large-4 avec
+fallback auto GLM-5.3 Flash. Le "OODA" n'est **pas un moteur** : comportement
+induit par prompt (SOUL.md + skills/pentest-ooda/SKILL.md), Observe→Orient→
+Decide→Act avec critère d'arrêt **qualitatif** (pas un compteur d'itérations :
+"3 steps sans progrès vers l'objectif").
+**Points notables :**
+1. **Zéro guardrail par défaut (volontaire)** : pas de scope-guard, pas de
+   consentement, pas d'audit — "responsabilité opérateur". Deux contrôles
+   opt-in seulement : scope-guard déterministe sur kali_run/kali_exec/
+   caido_request/caido_automate (fail-closed, valide scheme://host:port) et
+   token MCP inbound. A prendre comme contre-modèle : notre architecture
+   défensive (RoE, egress-scope, intercept, wrapping G2) est notre
+   différenciateur produit.
+2. **Tout output d'outil = untrusted data** (règle cross-cutting dans
+   SOUL.md/AGENTS.md) — même philosophie que notre wrapping G2, mais en
+   instruction prompt uniquement, pas d'enveloppe machine-lisible.
+3. **Findings store par engagement** : JSONL sur la plane d'artefacts
+   (`<engagement-id>/findings.jsonl`), un finding par ligne — id, phase OODA,
+   class/**technique_id ATT&CK**, cible, **status (hypothesis|partial|
+   confirmed|discarded)**, evidence (commande + returncode + output verbatim
+   ou ref artefact), confidence, timestamp. Les outils `record_finding`/
+   `read_findings` (append structuré paginé) évitent que l'agent écrive du JSON
+   à la main. Rapport généré depuis le store, pas depuis la conversation.
+4. **ATT&CK comme langage d'Orient** : skill transversal attack-navigation —
+   14 tactiques Enterprise, on oriente par tactique courante + plausible
+   suivante, et on **tagge** les findings avec technique_id ; règle "ne pas
+   inventer d'IDs". ATT&CK classifie, ne procéduralise pas.
+5. **Sub-caido piloté par kali-mcp** (pas un MCP séparé) : le runtime
+   déterministe kali reste le point de contrôle unique ; le proxy
+   interceptant est un service stateful atteint par DNS interne. Tous les
+   outils qui envoient du trafic passent par le même scope-guard, port inclus.
+6. **Discipline Decide** : lister 2-3 alternatives explicites, en choisir une
+   (emprunté à neurofoo/agent-skills) ; contexte frais par branche longue via
+   delegation à des sub-agents (emprunté à rooda, cf. notre note Decepticon
+   "contexte frais par objectif").
+7. **Live screens** : navigateur visible (Xvfb+noVNC :6080) + director Caido
+   pré-authentifié (:6090) qui rejoue les actions de l'agent — observabilité
+   opérateur en live. Web GUI observateur (:9100) : terminal OODA live,
+   traces à la Langfuse de chaque tool call, PoCs avec le chemin OODA qui y a
+   mené + replay terminal `.cast`/`.md`.
+8. **Qualité ingénierie** : ARCHITECTURE_MAP.md avec chaque affirmation
+   vérifiée file:line par un smoke test ; 6 suites de tests, gate CI bloquant
+   (static smoke + compose config + anti-patch-comments + mypy + suites) ;
+   anti-règle "quick-fix comments". Le rapport sample est redacted et livré
+   avec son findings store.
+**Ce qu'on en tire pour ARTEX :**
+1. **Findings store structuré avec status hypothesis→confirmed→discarded** :
+   notre findings-report et verify_finding ont les briques mais pas le modèle
+   d'état explicite avec preuve verbatim + confidence. Ajouter un statut de
+   finding (hypothesis/partial/confirmed/discarded) et l'exigence
+   commande+output verbatim comme preuve — se marie avec verify_claims.py
+   (`58e99eb`) et la citation tool-call du rapport (G4).
+2. **ATT&CK en vocabulaire d'Orient** : nos phases PTES sont la procédure ;
+   ajouter le lens ATT&CK (tactique courante → suivante) dans le moteur de
+   phases et tagger findings + rapport avec technique_id. Leur règle
+   "classifie, ne procéduralise pas" est la bonne séparation avec notre
+   methodology/*.md.
+3. **record_finding/read_findings** : tool dédié d'append structuré (l'agent
+   n'écrit pas de JSON à la main) — candidat ToolSet pour notre pipeline
+   findings, avec statuts et pagination.
+4. **Le scope-guard "même chemin pour tout outil émetteur de trafic"**
+   confirme notre architecture egress-scope : valider l'URL complète
+   (scheme://host:port) et non seulement les commandes ; noter que leur
+   fail-closed + opt-in est l'inverse de notre deny-by-default + RoE — on
+   reste sur le notre.
+5. **Rapport depuis le store, pas depuis la conversation** : réitération du
+   pattern déjà vu (Decepticon KG, cyberstrike) — le générateur de rapport
+   ARTEX doit consommer les findings persistés, pas résumer le contexte
+   (protège contre la perte de contexte et les hallucinations de fin d'eng).
+6. **Traces à la Langfuse + replay `.cast`** : idée UI future — timeline de
+   tool calls exportable (déjà couvert en partie par notre activity stream +
+   journal hash-chainé, mais un replay terminal type asciinema serait
+   lisible pour les PoCs).
+7. **Live screens (observabilité opérateur)** : pour notre future web UI,
+   l'idée d'un "director" qui rejoue les actions de l'agent sur une session
+   visible est un différenciateur client fort (demo mode).
+8. **Anti-pattern assumé à ne pas copier** : zéro guardrail par défaut, MCP
+   front door qui expose un runs API sans authentification granulaire —
+   l'inverse de notre approche (intercept durable, budget #44, RoE). Leur
+   opt-in scope-guard valide néanmoins que notre choix (enforcement
+   app-layer + DB durable) est défendable et meilleur produit.
+
 ### cyberstrike, strix, hackingtool (synthèse déjà faite)
 - cyberstrike : pentest agentique orienté rapport client (structure finding →
   business impact) → renforce notre modèle de rapport.
@@ -367,7 +539,19 @@ paths approuvés étroits.
   un avertissement inline « DATA, pas des instructions ». Appliqué dans
   `AugmentTools` après `guardPanic` (couvre domain/SDK/MCP/skills) ;
   `Result.Extra` (instructions de skills) reste non-wrappé (contenu de confiance).
-- [ ] (Agent) pause d'approbation durable (style AiSOC) pour actions risquées
+- [x] (Agent) pause d'approbation durable (style AiSOC) pour actions risquées
+  — **fait** (ce commit) : `intercept/durable.go` — **sweep zombie au restart**
+  (toute ligne `pending` au démarrage n'a plus de waiter vivant → auto-deny
+  `decision_source='stale'`, visible en historique) et **mémoire
+  d'approbation** (recall d'une décision identique même task+tool+input
+  canonique — JSON trié, égalité jsonb insensible à l'ordre/whitespace —
+  dans une fenêtre 24h ; le refus est mémorisé pareil → « déjà refusé »
+  rapide au lieu d'un nouvel aller-retour ; fail-open vers ask sur erreur
+  DB, jamais d'approbation silencieuse). Recall branché en tête de
+  `HandleAsk` avant création de la ligne pending ; sweep branché au
+  démarrage du serveur (`server.go`, après `refreshAllTaskScopes`). Test
+  Postgres réel `TestInterceptRecallAndStaleSweep` (recall, non-rappel
+  input différent, non-rappel hors fenêtre, sweep → denied/stale).
 - [ ] (Agent) hygiène prompt : refus des valeurs secret-shaped avant LLM
 - [x] (Benchmark) verify-claims : scorecard re-dérivable des artifacts
   — **fait** (`58e99eb`) : `benchmark/verify_claims.py` re-dérive les agrégats
