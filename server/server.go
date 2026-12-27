@@ -243,6 +243,11 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 	// 熔断阈值/冷却是失败路径上的热参数，启动时把全局重试策略推给 Registry 一次；
 	// 之后每次保存策略再推一次（saveLLMRetryPolicy）。
 	s.applyRetryPolicy()
+	// Egress-scope RoE enforcement: host-mode tools consult the per-task scope
+	// manager; the LLM endpoint stays always-allowed. Task scopes are installed
+	// below (startup) and refreshed at every task start (refreshTaskScope).
+	s.wireEgressScope()
+	s.refreshAllTaskScopes()
 	// Every task uses a stable task router. An empty explicit chain is resolved by
 	// that router through Agent bindings and then the global provider, so adding a
 	// first chain to a running task takes effect on its very next LLM call.

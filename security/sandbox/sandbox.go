@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/Autumn-27/artex/security/policy"
+	"github.com/Autumn-27/artex/security/scope"
 	"github.com/Autumn-27/norma/permission"
 	actool "github.com/Autumn-27/norma/tool"
 )
@@ -61,7 +62,12 @@ func Run(ctx context.Context, req Request) (string, error) {
 // SDK permission semantics and delegate actual calls only after confinement.
 func Tools() []actool.CoreTool {
 	if !Enabled() {
-		return actool.DefaultTools()
+		return []actool.CoreTool{
+			fileTool(actool.NewRead(), "file_path"), fileTool(actool.NewWrite(), "file_path"),
+			fileTool(actool.NewEdit(), "file_path"), fileTool(actool.NewMultiEdit(), "file_path"),
+			fileTool(actool.NewLS(), "path"), fileTool(actool.NewGlob(), "path"), fileTool(actool.NewGrep(), "path"),
+			hostBashTool(), actool.NewSleep(),
+		}
 	}
 	return []actool.CoreTool{
 		fileTool(actool.NewRead(), "file_path"), fileTool(actool.NewWrite(), "file_path"),
@@ -70,6 +76,51 @@ func Tools() []actool.CoreTool {
 		bashTool(), actool.NewSleep(),
 	}
 }
+
+// ScopeCheck is the injected egress-scope checker, set by the server at startup
+// (the scope package cannot import server — that would be a cycle). It receives
+// the task id resolved by ScopeTaskID from the run context. A nil checker means
+// no RoE enforcement is wired.
+var ScopeCheck func(taskID int64, host string) (bool, string)
+
+// ScopeTaskID resolves the task id a tool call belongs to from the run context.
+// Wired by the server from agent.RunInfo (task runs set it; chat sessions leave
+// TaskID=0, which the scope manager treats as unattributed and allows).
+var ScopeTaskID func(ctx context.Context) int64
+
+// hostBashTool wraps the default Bash tool with the egress-scope check. Host
+// mode has full network access, so this boundary check is the RoE enforcement
+// point: destinations are extracted from the command text and denied when any
+// candidate is out of the task's scope. It is a best-effort guard, not a
+// firewall — obfuscated destinations (env vars, DNS indirection, scripts that
+// compute hosts at runtime) pass through by design.
+func hostBashTool() actool.CoreTool {
+	base := actool.NewBash()
+	return actool.Build(actool.Spec{
+		Name: "Bash", Description: base.Description(), Prompt: base.Prompt(), Schema: base.InputSchema(),
+		Permissions: base.CheckPermissions,
+		Run: func(ctx context.Context, input json.RawMessage, tc *actool.ToolContext) (actool.Result, error) {
+			if ScopeCheck != nil {
+				var in struct {
+					Command string `json:"command"`
+				}
+				if err := json.Unmarshal(input, &in); err == nil && strings.TrimSpace(in.Command) != "" {
+					var taskID int64
+					if ScopeTaskID != nil {
+						taskID = ScopeTaskID(ctx)
+					}
+					for _, host := range scope.ExtractHosts(in.Command) {
+						if ok, reason := ScopeCheck(taskID, host); !ok {
+							return actool.Errorf(fmt.Sprintf("Error: command refused by egress scope rules: %s would leave the task's engagement scope (%s). Only task targets, loopback and the LLM endpoint are reachable.", host, reason)), nil
+						}
+					}
+				}
+			}
+			return base.Call(ctx, input, tc)
+		},
+	})
+}
+
 
 func bashTool() actool.CoreTool {
 	base := actool.NewBash()
