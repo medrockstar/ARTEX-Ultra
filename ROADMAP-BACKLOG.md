@@ -160,7 +160,7 @@ Tests réels : 50 CVEs collectées, 1867 KEV, PoC CVE-2024-3400 capturé.
 TLS unverified fallback sur macOS sans CA bundle (à durcir en prod),
 `kev` dégradé silencieux si CISA injoignable.
 
-### 8undecies. Veille produit (self-watch de notre propre stack) — commit `selfwatch`
+### 8undecies. Veille produit (self-watch de notre propre stack) — commit `02f33ae`
 `arsenal/bin/self-watch.py` (stdlib only, aucune clé API) : surveille NOTRE stack —
 - Go : tous les modules de `go.mod` (directs + indirects) via OSV.dev querybatch,
   version matchée exactement (le "v" stripé) ;
