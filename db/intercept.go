@@ -175,6 +175,53 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), $9, $10) RETURNING id`,
 
 const interceptPendingCols = `id, rule_id, conversation_id, task_id, agent_name, tool_name, tool_input, status, reason, decided_at, created_at, decision_source`
 
+// RecallInterceptDecision looks up the most recent decision on an identical
+// tool call (same task, tool and canonical input) and reports it when the
+// durable-approval memory (AiSOC-style approval pause) applies: the last
+// decision for this exact call was "allowed" within maxAge. This makes an
+// approval survive a restart — the call does not have to be re-approved after
+// the server comes back up. maxAge <= 0 disables recall (every call asks).
+func (d *DB) RecallInterceptDecision(taskID, toolName string, canonical []byte, maxAge time.Duration) (bool, error) {
+	if maxAge <= 0 || taskID == "" {
+		return false, nil
+	}
+	var status string
+	err := d.QueryRow(`
+SELECT status FROM intercept_pending
+ WHERE task_id=$1 AND tool_name=$2 AND tool_input=$3::jsonb
+   AND status IN ('allowed','denied')
+   AND decided_at >= NOW() - make_interval(secs => $4::int)
+ ORDER BY decided_at DESC NULLS LAST, id DESC
+ LIMIT 1`, taskID, toolName, canonical, int(maxAge.Seconds())).Scan(&status)
+	if err == sql.ErrNoRows {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return status == "allowed", nil
+}
+
+// DenyStalePendingIntercepts resolves every still-'pending' approval row whose
+// waiter died with the process (crash/SIGKILL between INSERT and resolve).
+// Called once at server startup: a pending row can only have a live waiter in
+// the process that created it, so on startup any leftover row is a zombie.
+// Returns the number of rows resolved. The rows stay visible in history with
+// decision_source='stale' so operators can see what was auto-denied and why.
+func (d *DB) DenyStalePendingIntercepts() (int64, error) {
+	tag, err := d.Exec(`
+UPDATE intercept_pending
+   SET status='denied', decided_at=NOW(), decision_source='stale',
+       reason='[重启] 审批等待方随进程终止，自动拒绝'
+ WHERE status='pending' AND decision_source NOT IN ('stale')
+`)
+	if err != nil {
+		return 0, err
+	}
+	n, err := tag.RowsAffected()
+	return n, err
+}
+
 func scanInterceptPending(s interface{ Scan(...any) error }, p *InterceptPending) error {
 	return s.Scan(&p.ID, &p.RuleID, &p.ConversationID, &p.TaskID, &p.AgentName,
 		&p.ToolName, &p.ToolInput, &p.Status, &p.Reason, &p.DecidedAt, &p.CreatedAt, &p.DecisionSource)

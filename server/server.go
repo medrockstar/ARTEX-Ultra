@@ -248,6 +248,10 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 	// below (startup) and refreshed at every task start (refreshTaskScope).
 	s.wireEgressScope()
 	s.refreshAllTaskScopes()
+	// Durable approval pause: approval rows left 'pending' by a previous process
+	// have no live waiter (channels lived in that process only), so deny them
+	// once before any task worker resumes and can block on a ghost request.
+	s.m.interceptor.SweepStalePending()
 	// Every task uses a stable task router. An empty explicit chain is resolved by
 	// that router through Agent bindings and then the global provider, so adding a
 	// first chain to a running task takes effect on its very next LLM call.

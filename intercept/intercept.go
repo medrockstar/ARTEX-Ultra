@@ -625,6 +625,17 @@ func (i *Interceptor) HandleAsk(ctx context.Context, convID int64, dec Decision,
 	taskID, agentName := taskInfoFromCtx(ctx)
 	taskEmit := taskEmitFromCtx(ctx)
 
+	// Durable approval memory: an identical call (same task/conv, tool and
+	// canonical input) decided within the recall window re-plays its stored
+	// decision instead of re-blocking the queue. A remembered refusal gives the
+	// agent a fast "already refused" rather than a fresh approval round-trip.
+	// Recall compares canonical JSON against the stored tool_input column via
+	// jsonb equality (order/whitespace-insensitive), so raw stored inputs match.
+	fp := i.Fingerprint(convID, taskID, toolName, input)
+	if allowed, ok := i.RecallApproval(fp); ok {
+		return allowed
+	}
+
 	audit := auditFor(ctx, dec, input, "pending")
 	pendingID, err := i.db.CreateInterceptPending(ruleID, convID, taskID, agentName, toolName, input, dec.Message, audit)
 	if err != nil {
