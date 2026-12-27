@@ -66,14 +66,12 @@ Tests : `report_localized_test.go` réécrit, tous verts (build en conteneur gol
 
 ---
 
-## CHANTIERS EN COURS 🔄
-
-### 8ter. Vague 2 (sous-agents actifs)
-- **Cockpit temps réel** (amélioration #31) : web/ + server/cockpit.go — relancé (1er essai : erreur API, rien commité)
-- **Budget par engagement** (#44) : agent/ + db/
-- **API publique complète** (#35) : server/public_api.go + docs/api/README.md
-
 ## CHANTIERS TERMINÉS (suite)
+
+### 8ter. Vague 2 (sous-agents) — terminée ✅
+- **Cockpit temps réel** (#31) : commit `1de5554` — server/cockpit.go GET /api/cockpit/{taskID} + web/src/app/(main)/cockpit/ + use-cockpit-polling.ts.
+- **API publique complète** (#35) : commit `152d8c2` — server/public_api.go (+ test corrigé) + docs/api/README.md ; wiring server.go:764.
+- **Budget par engagement** (#44) : commits `728d21a` (schéma) + `140caaf` — agent/budget.go (porte avant run fail-open, alerte budget_exceeded unique, wrap-up budget_report avec ROI = findings vérifiés / 1k tokens) ; agent/capture.go (observe KindUsage), agent/worker.go (gate + wrap-up), db/tasks.go (SetTokenBudget/TaskBudgetState/RecordBudgetReport), db/budget_test.go. Enforcement app-layer volontaire (le hook Stop SDK tuerait la settlement). vet + build + tests verts (docker golang:1.26-alpine).
 
 ### 8ter. Purple teaming automatisé — commit `7ea4155`
 `purple/purple_check.py` : 25 TTP embarquées (logsource Sysmon/auditd, commandes
@@ -260,6 +258,116 @@ Priorisation proposée :
   refusé — contradictoire avec le RoE et l'exposition juridique de l'opérateur)
 
 ---
+
+## INSPIRATION EXTERNE — SYNTHÈSE (repos étudiés) 💡
+
+### vigil (Vigil-SOC/vigil, Apache-2.0) — SOAR/SOC multi-agents
+**Faits :** agents = manifests YAML (core/agents/manifests/, needs: [grants d'outils],
+prompt système avec security_boundaries anti-injection), workflows = WORKFLOW.md
+(frontmatter YAML : phases/agent/tools/**approval_required** ; run_kind
+compose|investigate|root_cause|hunt), actions de réponse approbation-gated
+(isolate_host, block_ip…), intégrations MCP-first, frozen_tools.snapshot.json.
+**Ce qu'on en tire pour ARTEX :**
+1. **WORKFLOW.md comme format de méthodologie** — correspondance directe avec le
+   moteur de phases #1 (métodologie pentest) : chaque phase = section Markdown avec
+   frontmatter (tools autorisés, critères de sortie, approval_required: true/false).
+   Éditable par l'utilisateur, versionné, lisible par l'agent.
+2. **Grants d'outils par rôle d'agent** (needs:) → mapper sur nos phases : la phase
+   recon n'a pas besoin de msf ; la phase exploitation n'a pas besoin de bloodhound.
+   Renforce le RoE par phase.
+3. **Delimiters anti-injection** <vigil:tool_result source=... tool=...> → adopter
+   le même wrapping pour tout résultat d'outil ARTEX (données de cible = UNTRUSTED).
+4. **frozen_tools.snapshot.json** → snapshot des tools du ToolSet avec hash,
+   visible dans le rapport (réponse à "qu'est-ce que l'agent a pu faire ?").
+
+### agent-taint (darkobas2/agent-taint, Rust, MIT/Apache-2.0)
+**Faits :** taint tracking de session par sources (web/MCP, curl/wget/git pull,
+chemins non fiables) → PreToolUse deny (credentials, egress, persistence) ou ASK
+(subagents, git push) ; modes taintd/enforce/confirm/guard/audit ; **fails closed** ;
+sandbox kernel (bwrap/Seatbelt) ; proxy MCP avec pinning de schéma SHA-256 ;
+sync de politique signée Ed25519 (RFC 7523 WAG).
+**Ce qu'on en tire pour ARTEX :**
+1. **Taint de session** : tout artefact téléchargé depuis une cible (PoC de la
+   threat-watch, fichier exfiltré d'un lab) taint le contexte → outillage
+   d'exécution demandant confirmation. Complète notre règle "PoC jamais auto-exécuté".
+2. **Fails closed par défaut** : politique RoE/scope = si la règle ne dit pas oui,
+   c'est non (notre P0 RoE scope enforcement).
+3. **Matrice deny/ASK par catégorie** : credentials/egress/persistence = deny,
+   sous-agents = ASK → directement applicable à notre `SetConstraintInject`.
+4. **Pinning de schéma des tools** : les descriptions de tools injectées côté
+   serveur distant sont hashées ; divergence = alerte. À garder pour la future
+   couche MCP d'ARTEX.
+
+### AiSOC (beenuar/AiSOC, AGPL-3.0) — SOC auto-hébergeable, très haut niveau d'ingénierie
+**Faits :** ingestion → détection (3 524 règles exécutables prouvées par replay
+sur vrais événements, "executable is earned not declared") → corrélation → agents
+de triage avec Investigation Ledger (prompts, tool calls, citations, verdict,
+coût tokens) → playbooks avec **pause d'approbation durable** (suspend à Postgres,
+survit à un restart, expire avec issue enregistrée) ; dénominateurs honnêtes dans
+les benchmarks ("not measured" ≠ 0) ; evidence bundles signés ; règle = refuse
+l'ingestion de secrets/payloads bruts dans les prompts ; approbation = 3 switches
+d'accord (deployment+tenant+playbook), tout off par défaut.
+**Ce qu'on en tire pour ARTEX :**
+1. **Ledger d'investigation par tâche** — on a déjà le journal hash-chainé + cockpit ;
+   il manque les **citations** : chaque conclusion du rapport pointe vers
+   l'activité/outil qui l'a établie (chaîne finding → evidence → tool call).
+2. **Pause d'approbation durable** pour les actions risquées (exploitation
+   destructive, exfiltration de données réelles) : suspendre la tâche en DB,
+   reprendre après validation UI, expirer proprement. Mieux qu'un simple refus.
+3. **Hygiène de prompt** : refuser (pas redacter) les valeurs à forme de secret
+   avant envoi au LLM — pertinent quand un pentest ramasse des credentials.
+4. **Exécutable = prouvé** : notre benchmark (benchmark/run.py) doit tourner chaque
+   scénario et prouver que les checks s'exécutent, sinon le scénario est marqué
+   non-runnable — pas de métrique sur des scénarios qui ne tournent pas.
+5. **Dénominateurs honnêtes** : la scorecard affiche "non mesuré" plutôt que 0.
+
+### t3mp3st (elder-plinius/t3mp3st, AGPL-3.0) — framework offensif multi-agents
+**Faits :** transforme un agent de code existant (Claude Code, Codex, OpenCode…)
+en hunter ; 8 opérateurs mappés MITRE ATT&CK (Recon/Scanner/Exploiter/Infiltrator/
+Exfiltrator/Ghost/Coordinator/Analyst) ; War Room web + CLI ; keyless via agent
+local ou modèle OpenAI-compat local (Ollama/LM Studio/vLLM) ; **90.1% pass@1 sur
+XBEN (104 challenges) vs 85% XBOW self-reported** ; Cybench 23/40 hint-free ;
+CVE-Zero 8/10 file/line/CWE sur CVEs post-cutoff ; `npm run verify-claims`
+re-dérive 27/27 chiffres du README depuis les artifacts committés ;
+**egress-scope containment ON by default** (SCOPE DENIED hors cible) ; pipeline
+de disclosure coordonné (OSV + PoC live + refuter panel + CVSS) ; tableau de
+statuts honnête (recon live, swarm non prouvé) ; arsenal 36 tools par défaut,
+111 en opt-in avec les dangereux (metasploit, hydra, pacu, frida) derrière des
+paths approuvés étroits.
+**Ce qu'on en tire pour ARTEX :**
+1. **verify-claims** : notre benchmark doit pouvoir re-dériver chaque chiffre
+   publié depuis les artifacts committés (différenciation forte face à XBOW).
+2. **Egress-scope par défaut** : une fois la cible fixée, tout outil réseau refuse
+   hors-scope (cible/sous-domaines uniquement) — modèle exact pour notre P0 RoE.
+3. **Rôles MITRE ATT&CK** : le découpage 8 opérateurs mappe directement sur
+   notre moteur de phases (#1) — chaque phase a un rôle, un prompt système et un
+   sous-ensemble d'arsenal.
+4. **War Room = notre cockpit** : confirmer l'orientation (mission control live).
+5. **Disclosure pipeline** : PoC live + panel réfuteur + CVSS + draft envoyé par un
+   humain — s'articule avec notre verify_finding et le ticketing.
+6. **Arsenal à deux vitesses** : tools sûrs par défaut, tools dangereux opt-in
+   derrière des paths étroits — même logique que les grants vigil.
+
+### cyberstrike, strix, hackingtool (synthèse déjà faite)
+- cyberstrike : pentest agentique orienté rapport client (structure finding →
+  business impact) → renforce notre modèle de rapport.
+- strix : agent autonome offensive avec loop plan→scan→exploit→report et un
+  Docker sandbox par cible → notre sandbox ARTEX_TOOL_SANDBOX=host à durcir
+  vers un sandbox réseau par tâche.
+- hackingtool : 219 outils / 21 catégories avec couche AI → l'arsenal d'ARTEX
+  doit rester **curaté** (tools réellement utilisés par les skills) plutôt
+  qu'exhaustif ; le catalogue sert de source d'inspiration d'adapters.
+
+**Action items backlog issues de la synthèse** (fusionnées dans les vagues) :
+- [ ] (P0, wave RoE) egress-scope deny-by-default style T3MP3ST + matrice deny/ASK
+- [ ] (Méthodologie #1) WORKFLOW.md frontmatter format phases/tools/approval_required
+- [ ] (Méthodologie #2) rôles MITRE par phase + needs: (grants) par rôle
+- [ ] (Rapport) citations finding → tool call dans le rapport + rapport signé
+- [ ] (Agent) wrapping anti-injection <artex:tool_result> des sorties d'outils
+- [ ] (Agent) pause d'approbation durable (style AiSOC) pour actions risquées
+- [ ] (Agent) hygiène prompt : refus des valeurs secret-shaped avant LLM
+- [ ] (Benchmark) verify-claims : scorecard re-dérivable des artifacts
+- [ ] (Threat-watch) refuter panel avant proposition d'exploitation d'un PoC
 
 ## NOTES TECHNIQUES POUR LES TESTS SUR INFRA RÉELLE
 
