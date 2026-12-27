@@ -678,3 +678,25 @@ Idées candidates (à prioriser) :
   masquée réinjectée à la prochaine chasse (complète experience memory).
 - [ ] **Skills** candidates : `evidence-canary-verification`,
   `recon-ownership-attribution`, `token-lean-agent-loop`.
+
+### 22. ✅ Minage compétences offensive — 5 nouveaux skills
+**Terminé (cette session)** : minage de VoltAgent/awesome-claude-code-subagents
+(161 subagents, 10 catégories) + anthropics/skills + obra/superpowers.
+Gap analysis vs les 19 skills existants → 5 gaps majeurs comblés :
+- `skills/cloud-security-review/` — IAM, buckets publics, SG, serverless,
+  K8s RBAC, container escape (lecture seule, garde-fous coût).
+- `skills/ad-identity-attacks/` — Kerberoasting, AS-REP, DCSync, délégation,
+  GPO/SYSVOL, ACL abuse + livrable blue-team (MITRE + remédiation).
+- `skills/mobile-pentest/` — APK/IPA, secrets statiques, manifest audit,
+  stockage, frida/objection, IPC.
+- `skills/osint-footprinting/` — WHOIS/DNS/CT, employés, fuites, dorking
+  (100 % passif, zéro trafic d'attaque).
+- `skills/incident-forensics-postex/` — post-exploit, persistance documentée,
+  chemins d'exfiltration, chaîne de custody, opportunités de détection.
+- **Visibilité** : osint/cloud → auto+pentest+worker ; ad/mobile/postex →
+  pentest+worker (via `builtinSkillVisibility`, insert-if-absent).
+- **Constat** : anthropics/skills (19 skills) et obra/superpowers (16) ne
+  contiennent rien d'offensif — VoltAgent reste la meilleure source.
+- Restent couverts nulle part (candidats futurs) : ingénierie sociale /
+  phishing simulé, sécurité Wi-Fi/RF, conformité (GDPR/PCI), dev d'exploits
+  avancée.

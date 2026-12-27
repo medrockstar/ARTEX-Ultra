@@ -355,6 +355,13 @@ var builtinSkillVisibility = map[string][]string{
 	"api-recon": {"auto", "pentest", "worker"},
 	// HexStrike AI: 150+ tool MCP gateway — visible to the same offensive agents.
 	"hexstrike": {"auto", "pentest", "worker"},
+	// Wave of skills mined from community subagent collections (backlog #22):
+	// offensive/defensive coverage gaps — cloud, AD, mobile, OSINT, post-ex/DFIR.
+	"cloud-security-review": {"auto", "pentest", "worker"},
+	"ad-identity-attacks":   {"pentest", "worker"},
+	"mobile-pentest":        {"pentest", "worker"},
+	"osint-footprinting":    {"auto", "pentest", "worker"},
+	"incident-forensics-postex": {"pentest", "worker"},
 }
 
 // seedBuiltinSkillVisibility binds the shipped built-in skills to their default
