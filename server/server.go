@@ -2381,7 +2381,8 @@ func (s *Server) findingsExport(w http.ResponseWriter, r *http.Request) {
 	switch format {
 	case "md-single":
 		setDownload("text/markdown; charset=utf-8", "findings-"+stamp+".md")
-		md := report.FindingsMarkdown(fs, now)
+		cite := s.exportCitations(fs)
+		md := report.FindingsMarkdown(fs, now, cite)
 		// Engagement methodology section: the PTES phase pipeline of the task
 		// the filtered findings belong to. Emitted only when the task has
 		// phase rows (and exactly one source task) so unrelated exports stay
@@ -2394,7 +2395,7 @@ func (s *Server) findingsExport(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(md))
 	case "md-zip":
 		path := filepath.Join(stage, "findings.zip")
-		if err := buildFindingsEvidenceZip(path, fs, stage, now); err != nil {
+		if err := buildFindingsEvidenceZip(path, fs, stage, now, s.exportCitations(fs)); err != nil {
 			writeErr(w, 500, err.Error())
 			return
 		}

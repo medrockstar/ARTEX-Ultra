@@ -553,7 +553,7 @@ Decide→Act avec critère d'arrêt **qualitatif** (pas un compteur d'itération
   task via HostsByTask), enforcement dans le Bash host-mode du sandbox.
 - [ ] (Méthodologie #1) WORKFLOW.md frontmatter format phases/tools/approval_required
 - [ ] (Méthodologie #2) rôles MITRE par phase + needs: (grants) par rôle
-- [ ] (Rapport) citations finding → tool call dans le rapport + rapport signé
+- [x] (Rapport) citations finding → tool call dans le rapport + rapport signé
 - [x] (Agent) wrapping anti-injection <artex:tool_result> des sorties d'outils
   — **fait** (`137c427`) : `agent/toolwrap.go` — chaque bloc texte de résultat
   d'outil est enveloppé dans `<artex:tool_result tool=... source=untrusted>`,

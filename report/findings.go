@@ -33,6 +33,32 @@ func findingTitle(f *db.DBFinding) string {
 	return nz(f.Name, nz(f.VulnClass, tr("unclassified")))
 }
 
+// Citations carries the per-finding tool-call trails for one export. A nil
+// Citations keeps the report byte-identical to the pre-G4 layout (callers that
+// have no exploration context pass nil), so unrelated exports never grow a
+// stray empty section.
+type Citations map[int64][]db.FindingCitation
+
+// citationSection renders the evidence-trail block for one finding: each cited
+// tool call with its stable activity id. Emitted only when the finding has a
+// producing intent — standalone or lineage-lost findings get no section.
+func (c Citations) citationSection(f *db.DBFinding) string {
+	if c == nil || f.NodeID == nil {
+		return ""
+	}
+	calls := c[*f.NodeID]
+	if len(calls) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "**%s**\n\n", tr("citations_label"))
+	for _, call := range calls {
+		fmt.Fprintf(&b, "- %s\n", call.CitationLine())
+	}
+	b.WriteString("\n")
+	return b.String()
+}
+
 // FindingsMarkdown 은 여러 건의 findings 를 하나의 요약 보고서로 통합한다(요약 + 심각도별
 // 그룹화, 각 건은 유형/상태/소속 작업/증거/상세 보고서를 포함).
 //
@@ -40,7 +66,16 @@ func findingTitle(f *db.DBFinding) string {
 // the main report body and listed — title, date and dispute note only — in a
 // dedicated "unconfirmed" section, so the client sees what was dropped and why
 // without the dropped items counting as reportable vulnerabilities.
-func FindingsMarkdown(fs []*db.DBFinding, generatedAt time.Time) string {
+//
+// The optional variadic citations (G4) adds a per-finding evidence trail: the
+// tool calls that established the finding, each cited by its stable activity
+// id. Pass report.Citations(s.FindingCitationsForTask(fs)) when an exploration
+// store is available; omit it to keep the legacy layout byte-for-byte.
+func FindingsMarkdown(fs []*db.DBFinding, generatedAt time.Time, citations ...Citations) string {
+	cite := Citations(nil)
+	if len(citations) > 0 {
+		cite = citations[0]
+	}
 	items := append([]*db.DBFinding(nil), fs...)
 	disputed := make([]*db.DBFinding, 0, len(items))
 	kept := items[:0:0]
@@ -99,6 +134,7 @@ func FindingsMarkdown(fs []*db.DBFinding, generatedAt time.Time) string {
 		if e := strings.TrimSpace(f.Evidence); e != "" {
 			fmt.Fprintf(&b, "**%s**\n\n```\n%s\n```\n\n", tr("evidence_label"), e)
 		}
+		b.WriteString(cite.citationSection(f))
 		if rep := strings.TrimSpace(f.Report); rep != "" {
 			fmt.Fprintf(&b, "**%s**\n\n", tr("detailed_report"))
 			b.WriteString(rep)
@@ -135,7 +171,11 @@ func disputedCSVStatus(f *db.DBFinding) string {
 }
 
 // SingleFindingMarkdown 은 개별 취약점을 독립된 Markdown 한 건으로 렌더링한다(「취약점 하나당 파일 하나」 묶음에 사용).
-func SingleFindingMarkdown(f *db.DBFinding, generatedAt time.Time) string {
+func SingleFindingMarkdown(f *db.DBFinding, generatedAt time.Time, citations ...Citations) string {
+	cite := Citations(nil)
+	if len(citations) > 0 {
+		cite = citations[0]
+	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "# [%s] %s\n\n", strings.ToUpper(nz(f.Severity, "info")), findingTitle(f))
 	if f.VulnClass != "" {
@@ -157,6 +197,7 @@ func SingleFindingMarkdown(f *db.DBFinding, generatedAt time.Time) string {
 	if e := strings.TrimSpace(f.Evidence); e != "" {
 		fmt.Fprintf(&b, "## %s\n\n```\n%s\n```\n\n", tr("section_evidence"), e)
 	}
+	b.WriteString(cite.citationSection(f))
 	if rep := strings.TrimSpace(f.Report); rep != "" {
 		fmt.Fprintf(&b, "## %s\n\n", tr("detailed_report_section"))
 		b.WriteString(rep)

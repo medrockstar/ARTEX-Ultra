@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"github.com/Autumn-27/artex/db"
+	"github.com/Autumn-27/artex/report"
 )
 
 // methodologyPhaseStatusRequest is the JSON body of POST /api/methodology/phase-status.
@@ -122,4 +123,39 @@ func (s *Server) exportTaskPhases(taskID int64) []*db.TaskPhase {
 		}
 	}
 	return nil
+}
+
+// exportCitations loads the per-finding tool-call trails (G4) for an export
+// batch, tolerating errors by returning nil: citations are an optional report
+// enrichment, never a reason to fail the download. Findings spread across
+// tasks are handled per task, since citations are per exploration.
+func (s *Server) exportCitations(fs []*db.DBFinding) report.Citations {
+	byTask := map[int64][]*db.DBFinding{}
+	for _, f := range fs {
+		if f.TaskID == nil || *f.TaskID <= 0 || f.NodeID == nil || *f.NodeID <= 0 {
+			continue
+		}
+		byTask[*f.TaskID] = append(byTask[*f.TaskID], f)
+	}
+	if len(byTask) == 0 {
+		return nil
+	}
+	out := report.Citations{}
+	for taskID, group := range byTask {
+		t := s.m.ResolveTask(i64s(taskID))
+		if t == nil || t.Store == nil {
+			continue
+		}
+		cites, err := t.Store.FindingCitationsForTask(group)
+		if err != nil {
+			continue
+		}
+		for k, v := range cites {
+			out[k] = v
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
