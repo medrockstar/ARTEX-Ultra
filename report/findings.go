@@ -35,8 +35,23 @@ func findingTitle(f *db.DBFinding) string {
 
 // FindingsMarkdown 은 여러 건의 findings 를 하나의 요약 보고서로 통합한다(요약 + 심각도별
 // 그룹화, 각 건은 유형/상태/소속 작업/증거/상세 보고서를 포함).
+//
+// Findings whose PoC failed re-verification (disputed_at set) are excluded from
+// the main report body and listed — title, date and dispute note only — in a
+// dedicated "unconfirmed" section, so the client sees what was dropped and why
+// without the dropped items counting as reportable vulnerabilities.
 func FindingsMarkdown(fs []*db.DBFinding, generatedAt time.Time) string {
 	items := append([]*db.DBFinding(nil), fs...)
+	disputed := make([]*db.DBFinding, 0, len(items))
+	kept := items[:0:0]
+	for _, f := range items {
+		if f.DisputedAt != nil {
+			disputed = append(disputed, f)
+			continue
+		}
+		kept = append(kept, f)
+	}
+	items = kept
 	sortFindingsForExport(items)
 
 	var b strings.Builder
@@ -92,7 +107,31 @@ func FindingsMarkdown(fs []*db.DBFinding, generatedAt time.Time) string {
 		b.WriteString(findingTrafficMarkdown(f, false))
 		b.WriteString("---\n\n")
 	}
+
+	// Unconfirmed section: disputed findings are listed for transparency but
+	// carry no severity/evidence detail — they are not reportable findings.
+	if len(disputed) > 0 {
+		fmt.Fprintf(&b, "## %s\n\n", tr("section_unconfirmed"))
+		fmt.Fprintf(&b, "_%s_\n\n", tr("unconfirmed_note"))
+		for _, f := range disputed {
+			fmt.Fprintf(&b, "- **%s** — %s %s\n", findingTitle(f), tr("unconfirmed_disputed_at"), f.DisputedAt.Format("2006-01-02 15:04:05"))
+			if note := strings.TrimSpace(f.VerificationNote); note != "" {
+				fmt.Fprintf(&b, "  - %s: %s\n", tr("verification_note_label"), strings.ReplaceAll(note, "\n", " "))
+			}
+		}
+		b.WriteString("\n")
+	}
 	return b.String()
+}
+
+// disputedCSVStatus returns the CSV status cell: the raw status, suffixed with
+// a stable marker when the finding failed re-verification (disputed_at set).
+func disputedCSVStatus(f *db.DBFinding) string {
+	status := nz(f.Status, "pending")
+	if f.DisputedAt != nil {
+		return status + "/disputed"
+	}
+	return status
 }
 
 // SingleFindingMarkdown 은 개별 취약점을 독립된 Markdown 한 건으로 렌더링한다(「취약점 하나당 파일 하나」 묶음에 사용).
@@ -104,6 +143,9 @@ func SingleFindingMarkdown(f *db.DBFinding, generatedAt time.Time) string {
 	}
 	fmt.Fprintf(&b, "- **%s**: %s\n", tr("label_severity"), nz(f.Severity, "info"))
 	fmt.Fprintf(&b, "- **%s**: %s\n", tr("label_status"), nz(f.Status, "pending"))
+	if f.DisputedAt != nil {
+		fmt.Fprintf(&b, "- **%s**: %s %s\n", tr("section_unconfirmed"), tr("unconfirmed_disputed_at"), f.DisputedAt.Format("2006-01-02 15:04:05"))
+	}
 	if desc := strings.TrimSpace(f.TaskDescription); desc != "" {
 		fmt.Fprintf(&b, "- **%s**: %s\n", tr("label_task"), desc)
 	}
@@ -150,6 +192,8 @@ func FindingFilename(f *db.DBFinding) string {
 // 전문이 필요하면 Markdown/JSON 으로 내보낸다.
 func FindingsCSV(fs []*db.DBFinding) []byte {
 	items := append([]*db.DBFinding(nil), fs...)
+	// Keep disputed rows in the CSV (it is a raw data export, not the client
+	// report) but mark their status so downstream filtering stays possible.
 	sortFindingsForExport(items)
 
 	var buf bytes.Buffer
@@ -167,6 +211,7 @@ func FindingsCSV(fs []*db.DBFinding) []byte {
 			f.VulnClass,
 			nz(f.Severity, "info"),
 			nz(f.Status, "pending"),
+			disputedCSVStatus(f),
 			f.TaskDescription,
 			f.CreatedAt.Format("2006-01-02 15:04:05"),
 			strings.TrimSpace(f.Summary),

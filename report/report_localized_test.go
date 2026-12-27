@@ -448,3 +448,53 @@ func TestFindingFilenameStillSafe(t *testing.T) {
 		t.Errorf("unexpected localized filename: %q", name)
 	}
 }
+
+// TestFindingsMarkdownExcludesDisputed pins improvement #9: findings whose PoC
+// failed re-verification (disputed_at set) are pulled out of the main report
+// body — not counted in the summary, absent from the detail section — and
+// listed in a localized "unconfirmed" section with the dispute note.
+func TestFindingsMarkdownExcludesDisputed(t *testing.T) {
+	setLang(t, "fr")
+	confirmed := sampleDBFinding()
+	disputed := sampleDBFinding()
+	disputed.ID = 456
+	now := testTime.Add(48 * time.Hour)
+	disputed.DisputedAt = &now
+	disputed.VerificationNote = "PoC replayed: login succeeded, no SQL error surfaced."
+
+	out := FindingsMarkdown([]*db.DBFinding{confirmed, disputed}, testTime)
+
+	// Confirmed finding stays in the detail body.
+	if !strings.Contains(out, "### 1. [HIGH]") {
+		t.Error("confirmed finding missing from detail section")
+	}
+	// Disputed finding is neither counted nor detailed...
+	if strings.Contains(out, "### 2.") {
+		t.Error("disputed finding must not appear in the detail section")
+	}
+	// ...but surfaces in the localized unconfirmed section with its note.
+	if !strings.Contains(out, "Non confirmés (exclu du rapport)") {
+		t.Error("localized unconfirmed section header missing")
+	}
+	if !strings.Contains(out, "PoC replayed: login succeeded, no SQL error surfaced.") {
+		t.Error("dispute verification note missing")
+	}
+	// The summary count still reflects only the confirmed finding.
+	if strings.Contains(out, "Vulnérabilités critiques : 2") || strings.Count(out, "HIGH") != 1 {
+		t.Errorf("severity accounting must exclude disputed findings, got:\n%s", out)
+	}
+}
+
+// TestSingleFindingMarkdownMarksDisputed checks the one-finding export flags a
+// disputed finding instead of presenting it as a normal vulnerability.
+func TestSingleFindingMarkdownMarksDisputed(t *testing.T) {
+	setLang(t, "fr")
+	f := sampleDBFinding()
+	now := testTime.Add(24 * time.Hour)
+	f.DisputedAt = &now
+
+	out := SingleFindingMarkdown(f, testTime)
+	if !strings.Contains(out, "Non confirmés (exclu du rapport)") {
+		t.Error("single-finding export must flag disputed_at")
+	}
+}
