@@ -2503,11 +2503,16 @@
     },
     "count": "{shown}/{total} 条",
     "selected": "已选 {count} 个",
+      "clearFilters": "清除筛选",
     "clearSelection": "取消选择",
     "batchPause": "暂停 {count}",
     "batchResume": "继续 {count}",
     "batchArchive": "归档 {count}",
     "empty": {
+        "emptyHint": "还没有任务",
+        "emptyHintDesc": "先用上方的「新建任务」按钮创建一个任务。",
+        "noMatchHint": "没有符合当前筛选条件的任务。",
+        "emptyAction": "新建任务",
       "noTasks": "暂无任务，点击右上角「新建任务」开始。",
       "noMatch": "没有匹配的任务。"
     },

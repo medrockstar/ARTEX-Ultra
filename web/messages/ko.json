@@ -2503,11 +2503,16 @@
     },
     "count": "{shown}/{total}건",
     "selected": "{count}건 선택됨",
+      "clearFilters": "필터 초기화",
     "clearSelection": "선택 해제",
     "batchPause": "일시정지 {count}",
     "batchResume": "재개 {count}",
     "batchArchive": "보관 {count}",
     "empty": {
+        "emptyHint": "작업이 없습니다",
+        "emptyHintDesc": "먼저 위쪽의 「새 작업」 버튼으로 작업을 만드세요.",
+        "noMatchHint": "필터와 일치하는 작업이 없습니다.",
+        "emptyAction": "새 작업 열기",
       "noTasks": "작업이 없습니다. 오른쪽 위 「새 작업」을 눌러 시작하세요.",
       "noMatch": "일치하는 작업이 없습니다."
     },

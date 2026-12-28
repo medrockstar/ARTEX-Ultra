@@ -2503,11 +2503,16 @@
     },
     "count": "{shown}/{total}",
     "selected": "{count} selected",
+      "clearFilters": "Clear filters",
     "clearSelection": "Clear selection",
     "batchPause": "Pause {count}",
     "batchResume": "Resume {count}",
     "batchArchive": "Archive {count}",
     "empty": {
+        "emptyHint": "No tasks yet",
+        "emptyHintDesc": "Create one with the \"New task\" button above to get started.",
+        "noMatchHint": "No tasks match the current filters.",
+        "emptyAction": "Create a task",
       "noTasks": "No tasks yet. Click \"New task\" at the top right to get started.",
       "noMatch": "No matching tasks."
     },

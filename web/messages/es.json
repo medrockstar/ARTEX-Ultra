@@ -2503,11 +2503,16 @@
     },
     "count": "{shown}/{total}",
     "selected": "{count} seleccionadas",
+      "clearFilters": "Limpiar filtros",
     "clearSelection": "Anular selección",
     "batchPause": "Pausar {count}",
     "batchResume": "Reanudar {count}",
     "batchArchive": "Archivar {count}",
     "empty": {
+        "emptyHint": "Aún no hay tareas",
+        "emptyHintDesc": "Crea una con el botón «Nueva tarea» de arriba para empezar.",
+        "noMatchHint": "Ninguna tarea coincide con los filtros actuales.",
+        "emptyAction": "Crear una tarea",
       "noTasks": "No hay tareas. Haga clic en «Nueva tarea» arriba a la derecha para empezar.",
       "noMatch": "No hay tareas coincidentes."
     },

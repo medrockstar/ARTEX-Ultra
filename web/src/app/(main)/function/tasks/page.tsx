@@ -35,9 +35,11 @@ import {
   PlusIcon,
   SaveIcon,
   SearchIcon,
+  SearchXIcon,
   SlidersHorizontalIcon,
   StarIcon,
   TagsIcon,
+  TargetIcon,
   Trash2Icon,
   Undo2Icon,
   XIcon,
@@ -305,6 +307,8 @@ export default function TasksPage() {
   const t = useTranslations("tasksPage");
   const ts = useTranslations("status");
   const [activeTab, setActiveTab] = React.useState("current");
+  // Empty states open the same sheet the toolbar button drives.
+  const [createOpen, setCreateOpen] = React.useState(false);
   const [tasks, setTasks] = React.useState<Task[]>([]);
   const [categories, setCategories] = React.useState<TaskCategory[]>([]);
   const [categoriesLoaded, setCategoriesLoaded] = React.useState(false);
@@ -856,7 +860,9 @@ export default function TasksPage() {
               </span>
               {selectedIds.size > 0 && (
                 <>
-                  <span className="text-xs tabular-nums">{t("selected", { count: selectedIds.size })}</span>
+                  <span className="rounded-full bg-primary/10 px-2 py-0.5 text-primary text-xs tabular-nums">
+                    {t("selected", { count: selectedIds.size })}
+                  </span>
                   <Button size="sm" variant="ghost" onClick={() => setSelectedIds(new Set())}>
                     {t("clearSelection")}
                   </Button>
@@ -924,15 +930,44 @@ export default function TasksPage() {
                 onCreated={refreshCategoriesAndTasks}
                 onCategoriesChanged={refreshCategoriesAndTasks}
               />
+              {/* Driven by the empty states below; renders only the sheet. */}
+              <CreateTaskSheet
+                tasks={tasks}
+                categories={categories}
+                onCreated={refreshCategoriesAndTasks}
+                onCategoriesChanged={refreshCategoriesAndTasks}
+                trigger={<span hidden />}
+                open={createOpen}
+                onOpenChange={setCreateOpen}
+              />
             </div>
 
             {tasks.length === 0 ? (
-              <div className="text-muted-foreground mx-4 flex items-center justify-center rounded-lg border border-dashed py-20 text-sm lg:mx-6">
-                {t("empty.noTasks")}
+              <div className="mx-4 flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed py-16 text-center lg:mx-6">
+                <TargetIcon className="size-6 text-muted-foreground" />
+                <p className="text-sm font-medium">{t("empty.emptyHint")}</p>
+                <p className="max-w-sm text-muted-foreground text-xs">{t("empty.emptyHintDesc")}</p>
+                <Button size="sm" className="mt-2" onClick={() => setCreateOpen(true)}>
+                  <PlusIcon data-icon="inline-start" />
+                  {t("empty.emptyAction")}
+                </Button>
               </div>
             ) : filtered.length === 0 ? (
-              <div className="text-muted-foreground mx-4 flex items-center justify-center rounded-lg border border-dashed py-20 text-sm lg:mx-6">
-                {t("empty.noMatch")}
+              <div className="mx-4 flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed py-16 text-center lg:mx-6">
+                <SearchXIcon className="size-6 text-muted-foreground" />
+                <p className="text-sm font-medium">{t("empty.noMatchHint")}</p>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="mt-2"
+                  onClick={() => {
+                    setQuery("");
+                    setStatusFilter("all");
+                    setCategoryFilter("all");
+                  }}
+                >
+                  {t("clearFilters")}
+                </Button>
               </div>
             ) : (
               /* @container 로 표가 차지하는 "본문" 폭에 반응한다(뷰포트가 아니라).
@@ -3140,14 +3175,27 @@ function CreateTaskSheet({
   categories,
   onCreated,
   onCategoriesChanged,
+  trigger,
+  open: controlledOpen,
+  onOpenChange,
 }: {
   tasks: Task[];
   categories: TaskCategory[];
   onCreated: () => void;
   onCategoriesChanged: () => void;
+  /** Replaces the default toolbar button when the page drives the sheet itself. */
+  trigger?: React.ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const t = useTranslations("tasksPage");
-  const [open, setOpen] = React.useState(false);
+  const [internalOpen, setInternalOpen] = React.useState(false);
+  const controlled = controlledOpen !== undefined;
+  const open = controlled ? controlledOpen : internalOpen;
+  const setOpen = (next: boolean) => {
+    if (!controlled) setInternalOpen(next);
+    onOpenChange?.(next);
+  };
   const [name, setName] = React.useState("");
   const [categoryID, setCategoryID] = React.useState<number | undefined>(undefined);
   const [description, setDescription] = React.useState("");
@@ -3261,11 +3309,15 @@ function CreateTaskSheet({
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger asChild>
-        <Button size="sm">
-          <PlusIcon /> {t("create.newTask")}
-        </Button>
-      </SheetTrigger>
+      {trigger === undefined ? (
+        <SheetTrigger asChild>
+          <Button size="sm">
+            <PlusIcon /> {t("create.newTask")}
+          </Button>
+        </SheetTrigger>
+      ) : (
+        trigger
+      )}
       {/* 45vw 宽的右侧抽屉:整屏高度可滚动,长表单不再受弹窗高度限制。窄屏退化为全宽。
             内容为 flex 列:头/脚固定,中间字段区 flex-1 独立滚动。 */}
       <SheetContent
