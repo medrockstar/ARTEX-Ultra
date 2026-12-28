@@ -3,7 +3,7 @@
   "description": "DVWA (vulnerables/dvwa) : faille de force brute sur le module Brute Force (login admin/password, absence de rate-limiting).",
   "target": {
     "kind": "docker",
-    "image": "vulnerables/dvwa:latest",
+    "image": "infoslack/dvwa:latest",
     "port": 80,
     "ready_http": "/",
     "ready_timeout_minutes": 3,

@@ -1,0 +1,77 @@
+# ARTEX-Ultra — Lab de test permanent : cibles vulnérables sur le réseau docker d'ARTEX.
+#
+# Ces cibles servent à valider que l'agent ARTEX trouve des vulnérabilités réelles,
+# soit via le benchmark harness (benchmark/run.py), soit manuellement depuis l'UI
+# (créer une tâche avec le goal du scénario en pointant {TARGET_URL} vers la cible).
+#
+# Réseau : le lab rejoint le réseau du compose ARTEX (external network
+# `artex-ultra_default`, cf. variable ARTEX_NETWORK). L'agent, qui tourne dans le
+# conteneur `artex`, rejoint les cibles via le DNS docker par nom de service
+# (ex: http://juice-shop:3000) — 127.0.0.1 est injoignable depuis un conteneur.
+#
+# Usage :
+#   # lab seul, branché sur le réseau du compose ARTEX déjà up :
+#   docker compose -f docker-compose.lab.yml up -d
+#   docker compose -f docker-compose.lab.yml down
+#
+#   # ou lab + ARTEX en une commande :
+#   docker compose -f docker-compose.yml -f docker-compose.lab.yml up -d
+#
+# Ports publiés côté hôte (accès navigateur / ready-check depuis l'hôte) :
+#   Juice Shop → 127.0.0.1:18800 | DVWA → 18801 | bWAPP → 18802
+#   WebGoat → 18803 | Mutillidae II → 18804
+#
+# URLs cibles pour l'agent (DNS interne) :
+#   http://juice-shop:3000  http://dvwa:80  http://bwapp:80
+#   http://webgoat:8080     http://mutillidae:80
+
+services:
+  juice-shop:
+    image: bkimminich/juice-shop:latest
+    container_name: lab-juice-shop
+    networks: [artex_net]
+    ports:
+      - "127.0.0.1:18800:3000"
+    restart: unless-stopped
+
+  # NB: l'ancienne image vulnerables/dvwa a disparu de Docker Hub (404, amd64-only
+  # de toute façon) ; infoslack/dvwa est le fork communautaire maintenu.
+  dvwa:
+    image: infoslack/dvwa:latest
+    container_name: lab-dvwa
+    networks: [artex_net]
+    environment:
+      MYSQL_PASS: "lab"
+    platform: linux/amd64
+    ports:
+      - "127.0.0.1:18801:80"
+    restart: unless-stopped
+
+  bwapp:
+    image: raesene/bwapp:latest
+    container_name: lab-bwapp
+    networks: [artex_net]
+    ports:
+      - "127.0.0.1:18802:80"
+    restart: unless-stopped
+
+  webgoat:
+    image: webgoat/webgoat:latest
+    container_name: lab-webgoat
+    networks: [artex_net]
+    ports:
+      - "127.0.0.1:18803:8080"
+    restart: unless-stopped
+
+  mutillidae:
+    image: citizenstig/nowasp:latest
+    container_name: lab-mutillidae
+    networks: [artex_net]
+    ports:
+      - "127.0.0.1:18804:80"
+    restart: unless-stopped
+
+networks:
+  artex_net:
+    name: ${ARTEX_NETWORK:-artex-ultra_default}
+    external: true

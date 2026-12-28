@@ -24,6 +24,7 @@ Usage :
 import argparse
 import datetime
 import json
+import os
 import random
 import re
 import shutil
@@ -103,18 +104,33 @@ def docker_pull(image):
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def docker_start(scenario, image, container_port, env=None):
-    """Démarre la cible sur un port hôte aléatoire. Retourne (name, host_port)."""
+def docker_start(scenario, image, container_port, env=None, network=""):
+    """Démarre la cible.
+
+    Retourne (name, host_port, target_url) où target_url est l'URL que l'AGENT
+    doit utiliser :
+      - réseau docker ARTEX fourni  → http://<nom-conteneur>:<port-conteneur>
+        (DNS docker : joignable depuis le conteneur artex lui-même) ;
+      - sinon                       → http://127.0.0.1:<port-hôte>
+        (ne fonctionne que si ARTEX tourne sur l'hôte, pas dans un conteneur).
+    Le port hôte reste publié dans les deux cas : le ready-check part de l'hôte.
+    """
     base = "artex-bench-" + re.sub(r"[^a-z0-9-]+", "-", scenario.lower())[:40]
     name = "%s-%s" % (base, datetime.datetime.now().strftime("%H%M%S"))
     host_port = free_port()
     args = ["run", "-d", "--rm", "--name", name,
             "-p", "127.0.0.1:%d:%d" % (host_port, container_port)]
+    if network:
+        args += ["--network", network]
     for key, value in (env or {}).items():
         args += ["-e", "%s=%s" % (key, value)]
     args.append(image)
     docker(args)
-    return name, host_port
+    if network:
+        target_url = "http://%s:%d" % (name, container_port)
+    else:
+        target_url = "http://127.0.0.1:%d" % host_port
+    return name, host_port, target_url
 
 
 def docker_stop(name):
@@ -364,11 +380,12 @@ def run_scenario(scenario, args):
     }
     started = time.time()
     try:
-        container, host_port = docker_start(name, image, container_port,
-                                            target.get("env"))
-        target_url = "http://127.0.0.1:%d" % host_port
+        container, host_port, target_url = docker_start(name, image, container_port,
+                                                        target.get("env"),
+                                                        network=args.network)
         run_record["target_url"] = target_url
-        print("  [docker] %s → %s (port %d → %d)" % (container, target_url, host_port, container_port))
+        print("  [docker] %s → %s (port conteneur %d, hôte %d)" %
+              (container, target_url, container_port, host_port))
 
         ready_path = target.get("ready_http", "/")
         if not wait_ready(target_url + ready_path,
@@ -427,7 +444,7 @@ def load_scenarios():
     return scenarios
 
 
-def main():
+def arg_parser():
     global PSQL_CONTAINER
     parser = argparse.ArgumentParser(description="ARTEX offensive benchmark harness")
     parser.add_argument("--base-url", default="http://127.0.0.1:8787",
@@ -439,12 +456,25 @@ def main():
                         help="api: polling HTTP | db: polling via docker exec psql")
     parser.add_argument("--pg-container", default=PSQL_CONTAINER,
                         help="conteneur postgres du compose ARTEX (mode db)")
+    parser.add_argument("--network", default=os.environ.get("ARTEX_BENCH_NETWORK", ""),
+                        help="réseau docker sur lequel brancher les cibles "
+                             "(ex: artex-ultra_default) — obligatoire si l'agent "
+                             "ARTEX tourne dans un conteneur ; les cibles y sont "
+                             "joignables via DNS par nom de conteneur")
     parser.add_argument("--scenarios", nargs="*", default=[],
                         help="noms de scénarios à lancer (défaut: tous)")
     parser.add_argument("--pull", action="store_true", help="docker pull avant chaque run")
     parser.add_argument("--list", action="store_true", help="lister les scénarios puis sortir")
-    args = parser.parse_args()
+    return parser
 
+
+def main():
+    args = arg_parser().parse_args()
+    run_all(args)
+
+
+def run_all(args):
+    global PSQL_CONTAINER
     scenarios = load_scenarios()
     if args.list:
         for s in scenarios:
