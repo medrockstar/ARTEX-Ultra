@@ -102,8 +102,8 @@ RUN set -eux; \
         naabu)    REPO="projectdiscovery/naabu" ;; \
       esac; \
       url=$(curl -fsSL "https://api.github.com/repos/${REPO}/releases/latest" \
-            | jq -r --arg a "${GOARCH_LINUX}" \
-              '.assets[] | select(.name | test("linux_\\($a)\\.zip$")) | .browser_download_url' \
+            | jq -r --arg a "${GOARCH_LINUX}" --arg t "${tool}" \
+              '.assets[] | select(.name | test("^" + $t + "_.*_linux_" + $a + "\\.zip$")) | .browser_download_url' \
             | head -n1); \
       echo "Fetching ${tool}: ${url}"; \
       curl -fsSL -o "/tmp/${tool}.zip" "${url}"; \
@@ -116,7 +116,7 @@ RUN set -eux; \
     # ffuf ships .tar.gz releases instead of zips
     url=$(curl -fsSL "https://api.github.com/repos/ffuf/ffuf/releases/latest" \
           | jq -r --arg a "${GOARCH_LINUX}" \
-            '.assets[] | select(.name | test("linux_\\($a)\\.tar.gz$")) | .browser_download_url' \
+            '.assets[] | select(.name | test("^ffuf_.*_linux_" + $a + "\\.tar.gz$")) | .browser_download_url' \
           | head -n1); \
     echo "Fetching ffuf: ${url}"; \
     curl -fsSL -o /tmp/ffuf.tar.gz "${url}"; \
