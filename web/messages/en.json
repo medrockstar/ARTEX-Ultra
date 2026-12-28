@@ -147,7 +147,17 @@
     "verNew": "New",
     "verOld": "Old",
     "viewTasks": "View tasks"
+  },  "help": {
+    "roe": "Rules of engagement: what the agent may touch (hosts, ports, methods) and what it must never do during this task.",
+    "quorum": "How many independent agents must agree before a finding counts as confirmed. Higher means fewer false positives but slower progress.",
+    "phase": "PTES phase the task is in: Reconnaissance, Scanning, Exploitation, Post-exploitation, Reporting.",
+    "trafficBinding": "A finding only becomes evidence-backed once the captured requests/responses that prove it are linked to it.",
+    "llmProfile": "The model connection used for this task. Failover moves to the next profile when one is rate-limited or out of quota.",
+    "seedIntent": "The very first instruction sent to the planner, which decides the opening moves of the engagement.",
+    "scope": "The assets (domains, IPs, networks) the task is allowed to target. Anything outside is refused.",
+    "severity": "Impact rating of a finding, from informational up to critical, used for triage and reporting."
   },
+
   "header": {
     "updateBadge": "New version {latest}",
     "updateBadgeShort": "New version",

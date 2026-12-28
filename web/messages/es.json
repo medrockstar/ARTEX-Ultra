@@ -147,7 +147,17 @@
     "verNew": "Nueva",
     "verOld": "Antigua",
     "viewTasks": "Ver tareas"
+  },  "help": {
+    "roe": "Reglas de enfrentamiento: qué puede tocar el agente (hosts, puertos, métodos) y qué no debe hacer nunca en esta tarea.",
+    "quorum": "Cuántos agentes independientes deben coincidir antes de confirmar un hallazgo. Más alto implica menos falsos positivos pero más lentitud.",
+    "phase": "Fase PTES de la tarea: reconocimiento, escaneo, explotación, post-explotación, informes.",
+    "trafficBinding": "Un hallazgo solo tiene respaldo probatorio cuando se le vinculan las peticiones/respuestas capturadas que lo demuestran.",
+    "llmProfile": "La conexión de modelo usada en esta tarea. Si se limita la velocidad o se agota la cuota, pasa al siguiente perfil.",
+    "seedIntent": "La primera instrucción enviada al planificador, que decide los movimientos iniciales de la operación.",
+    "scope": "Los activos (dominios, IP, redes) que la tarea puede atacar. Lo que quede fuera se rechaza.",
+    "severity": "Nivel de impacto de un hallazgo, de informativo a crítico, usado para el triaje y los informes."
   },
+
   "header": {
     "updateBadge": "Nueva versión {latest}",
     "updateBadgeShort": "Nueva versión",
