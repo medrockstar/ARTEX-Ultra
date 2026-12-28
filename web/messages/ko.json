@@ -716,7 +716,10 @@
         "hint": "(총 {count}개 · 재실행 가능)",
         "rerunAll": "전체 재실행",
         "rerun": "재실행",
-        "truncated": "앞 20개만 표시합니다. 「전체 재실행」을 누르면 나머지 {rest}개를 처리합니다."
+        "truncated": "앞 20개만 표시합니다. 「전체 재실행」을 누르면 나머지 {rest}개를 처리합니다.",
+        "reason": {
+          "llm_quota_exhausted": "LLM 구성 체인이 소진되었습니다"
+        }
       },
       "stat": {
         "pending": "대기 의도",
@@ -2298,7 +2301,8 @@
     "deleteDesc": "이 작업의 모든 LLM 호출 기록(요청·응답 원문 포함)을 영구히 삭제합니다. 이 작업은 되돌릴 수 없습니다.",
     "cancel": "취소",
     "deleting": "삭제 중…",
-    "confirmDelete": "삭제"
+    "confirmDelete": "삭제",
+    "error": "오류"
   },
   "assetSync": {
     "title": "자산 동기화",

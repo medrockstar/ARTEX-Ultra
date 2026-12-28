@@ -716,7 +716,10 @@
         "hint": "（共 {count} 条，可重跑）",
         "rerunAll": "全部重跑",
         "rerun": "重跑",
-        "truncated": "仅显示前 20 条，点「全部重跑」处理剩余 {rest} 条。"
+        "truncated": "仅显示前 20 条，点「全部重跑」处理剩余 {rest} 条。",
+        "reason": {
+          "llm_quota_exhausted": "LLM 配置链已耗尽"
+        }
       },
       "stat": {
         "pending": "待领意图",
@@ -2298,7 +2301,8 @@
     "deleteDesc": "将永久删除该任务的所有 LLM 调用记录（含请求/响应原文），此操作不可撤销。",
     "cancel": "取消",
     "deleting": "删除中…",
-    "confirmDelete": "确认删除"
+    "confirmDelete": "确认删除",
+    "error": "错误"
   },
   "assetSync": {
     "title": "资产同步",

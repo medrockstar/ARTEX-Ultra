@@ -433,6 +433,7 @@ export interface TaskNode {
   priority: number; // 0..10
   state: string; // GoalState | IntentState | FindingState | HintState
   origin: string;
+  blocked_reason?: string; // why an intent ended up blocked (e.g. llm_quota_exhausted)
   ts: string;
   source_task_id?: string;
   inherited?: boolean;

@@ -716,7 +716,10 @@
         "hint": "（合計 {count}件 · 再実行可能）",
         "rerunAll": "すべて再実行",
         "rerun": "再実行",
-        "truncated": "先頭の20件のみ表示しています。「すべて再実行」をクリックすると、残りの {rest}件を処理します。"
+        "truncated": "先頭の20件のみ表示しています。「すべて再実行」をクリックすると、残りの {rest}件を処理します。",
+        "reason": {
+          "llm_quota_exhausted": "LLM構成チェーンが使い果たされました"
+        }
       },
       "stat": {
         "pending": "待機中のインテント",
@@ -2298,7 +2301,8 @@
     "deleteDesc": "このタスクのすべての LLM 呼び出し履歴(リクエスト・レスポンスの生データを含む)を完全に削除します。この操作は元に戻せません。",
     "cancel": "キャンセル",
     "deleting": "削除中…",
-    "confirmDelete": "削除"
+    "confirmDelete": "削除",
+    "error": "エラー"
   },
   "assetSync": {
     "title": "資産同期",

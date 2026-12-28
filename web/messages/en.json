@@ -716,7 +716,10 @@
         "hint": "({count} total · can be rerun)",
         "rerunAll": "Rerun all",
         "rerun": "Rerun",
-        "truncated": "Showing the first 20 only. Click “Rerun all” to process the remaining {rest}."
+        "truncated": "Showing the first 20 only. Click “Rerun all” to process the remaining {rest}.",
+        "reason": {
+          "llm_quota_exhausted": "LLM chain exhausted"
+        }
       },
       "stat": {
         "pending": "Pending intents",
@@ -2298,7 +2301,8 @@
     "deleteDesc": "Permanently deletes all LLM call records for this task (including raw requests/responses). This action can't be undone.",
     "cancel": "Cancel",
     "deleting": "Deleting…",
-    "confirmDelete": "Delete"
+    "confirmDelete": "Delete",
+    "error": "Error"
   },
   "assetSync": {
     "title": "Asset Sync",

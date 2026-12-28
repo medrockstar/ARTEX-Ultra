@@ -716,7 +716,10 @@
         "hint": "({count} en total · se pueden reejecutar)",
         "rerunAll": "Reejecutar todo",
         "rerun": "Reejecutar",
-        "truncated": "Mostrando solo las primeras 20. Haga clic en «Reejecutar todo» para procesar las {rest} restantes."
+        "truncated": "Mostrando solo las primeras 20. Haga clic en «Reejecutar todo» para procesar las {rest} restantes.",
+        "reason": {
+          "llm_quota_exhausted": "Cadena de LLM agotada"
+        }
       },
       "stat": {
         "pending": "Intenciones pendientes",
@@ -2298,7 +2301,8 @@
     "deleteDesc": "Elimina permanentemente todos los registros de llamadas a LLM de esta tarea (incluidos los originales de solicitudes/respuestas). Esta acción no se puede deshacer.",
     "cancel": "Cancelar",
     "deleting": "Eliminando…",
-    "confirmDelete": "Eliminar"
+    "confirmDelete": "Eliminar",
+    "error": "Error"
   },
   "assetSync": {
     "title": "Sincronización de activos",
