@@ -261,25 +261,35 @@ nom de conteneur (docker DNS) au lieu de 127.0.0.1 — requis car l'agent tourne
 
 ## À FAIRE — PROCHAINE VAGUE (IA & connexions) ⬜
 
-### 16. ⬜ IA spécialisée pentest au cœur du moteur
+### 16. ◑ IA spécialisée pentest au cœur du moteur
 Audit fait du mécanisme existant : `llm_profiles` en DB (db/schema.sql:388),
 `server/local_gateways.go` (presets gateways locales + discovery, commit e71b3b3),
 `agent/provider.go`, spawn_task accepte un llm_profile par sous-tâche.
-**Détail à construire :**
-- Profils de prompts spécialisés pentest par rôle (recon/exploit/verify/report)
-  — actuellement les prompts internes sont chinois, à angliciser progressivement
-- Structuration : un "pentest brain" = prompt système expert + méthodologies
-  (les skills) + mémoire (voir #11 ci-dessous) + boucle verify_finding
-- Garder la couche LLM interchangeable (gateway presets déjà là)
+**Déjà construit (28 déc, audit + anglicisation `35e580b`) :**
+- "Pentest brain" EN PLACE : `agent/pentestbrain.go` (blocs de phase injectés
+  dans worker + planner), `agent/methodology.go` (outil ask_methodology,
+  pipeline PTES 10 phases), guides `methodology/*.md`, mémoire (`experience.go`),
+  boucle verify (`verify.go`), RoE/constraints (`constraints.go`).
+- Blocs de phase anglicisés (étaienent en chinois) + tests adaptés, passent.
+**Reste à faire :**
+- Angliciser le reste des prompts internes (toolcatalog, tools_insert,
+  goals/seedFirstIntent summaries, etc.) — progressif
+- Profils de prompts par RÔLE (recon/exploit/verify/report) si besoin affiné
+  au-delà des blocs de phase actuels
+- Garder la couche LLM interchangeable (gateway presets déjà là) ✅
 
-### 17. ⬜ Point d'accès universel pour brancher n'importe quelle IA
-L'utilisateur veut un endroit unique où connecter N'IMPORTE QUELLE IA.
-Existant : llm_profiles table (provider/base_url/model/api_key ?), presets
-locales (ollama etc.). **Détail à construire :**
-- UI Settings : formulaire "Connecter une IA" générique (OpenAI-compat :
-  base_url + api_key + model ; Anthropic ; ollama local ; Azure ; Bedrock…)
-- Test de connexion + liste des modèles détectés (discovery déjà en place)
-- doc : comment ajouter un nouveau provider sans code (OpenAI-compatible = 90% du marché)
+### 17. ✅ Point d'accès universel pour brancher n'importe quelle IA — déjà construit, doc livrée (28 déc)
+Audit complet : le mécanisme existait à ~95%. CRUD profils complet
+(`openai`/`anthropic`/`openai-responses`, POST/GET/DELETE `/api/llm/profiles`,
+activation hot-apply sans restart), test de connexion (`POST /api/llm/test`),
+discovery 17 gateways locales (`GET /api/llm/gateways`, probes loopback only,
+jamais de clé envoyée), détection de modèles (`POST /api/llm/models` avec
+fallback Anthropic→OpenAI path), UI `web/src/app/(main)/system/llm/page.tsx`
+(1028 lignes) avec tout ça, failover priority/pool_exclude, pinning par tâche
+(`PUT /api/tasks/{id}/llm`).
+**Livré (28 déc)** : `docs/api/connecting-ai-providers.md` — comment brancher
+n'importe quel provider sans code (formats, étapes UI/API, détection modèles,
+failover, knobs par profil).
 
 #### 17bis. ✅ Seed assets : parser les cibles Docker-DNS — FIXÉ (28 déc, `876d799`)
 Cause racine : `reURL` avalait la ponctuation finale (`http://host:3000,`),
