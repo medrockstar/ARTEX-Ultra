@@ -592,8 +592,9 @@ Decide→Act avec critère d'arrêt **qualitatif** (pas un compteur d'itération
   input différent, non-rappel hors fenêtre, sweep → denied/stale).
 - [x] (Agent) hygiène prompt : refus des valeurs secret-shaped avant LLM
 - [x] **#14 auto-évaluation post-tâche — fait** : `server/taskretro.go` —
-  au règlement d'une tâche (chemin goalless→done `engine.go` + `settleTask`
-  `engine_timeout.go`, fire-and-forget après le CAS gagnant), évaluation
+  au règlement d'une tâche (chemin goalless→done `engine.go` + **goals-met
+  `engine.go` ajouté le 28 déc** + `settleTask` `engine_timeout.go`,
+  fire-and-forget après le CAS gagnant), évaluation
   déterministe sans LLM : comptage findings (confirmés/FP/untriaged, par
   sévérité) via `ListFindingsPage`, **grade A–F** style Golem (A=décisif
   sans bruit ni dette, B=sain, C=bruité, D=interrupte/tri-série, F=dette

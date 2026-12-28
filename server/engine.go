@@ -933,6 +933,10 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 			// 所有目标达成 → 持久化任务状态为 done（前端 DTO 会优先展示该终态）。
 			if err := e.m.SetTaskStatus(t.ID, "done"); err != nil {
 				log.Printf("[planner] task %s failed to persist completion: %v", t.ID, err)
+			} else {
+				// #14 任务级自动复盘：goals-met 也是终态，评估并沉淀经验
+				// （纯 SQL+启发式，无 LLM 调用； CAS 赢了才评，与 goalless 路径一致）。
+				go e.runTaskRetro(ctx, t, "done")
 			}
 			// 任务已判完成 → 立刻取消在跑的 worker：它们手头的意图跑出来也没意义了。
 			// 下一轮 worker 循环撞终态门就不再领新意图;被取消的这批走下方"任务已完成"分支
