@@ -827,3 +827,91 @@ le mapping OWASP LLM Top 10 est porté par les données, pas par le code.
 custom-tool (12 mutateurs + heuristiques 4 familles + seuil 0,60), (b)
 mode pyramide dans l'orchestrateur pentest, (c) grade A–F sur nos rapports,
 (d) judge LLM optionnel pour mutation adaptative quand le heuristique échoue.
+
+### 26. ✅ Minage PentAGI (vxcontrol) + Strix (usestrix) — mécaniques portables
+**Terminé (cette session)** : lecture API GitHub + code source des deux repos.
+
+**PentAGI** (vxcontrol/pentagi, Go, ~11k⭐). Sources lues :
+`backend/pkg/templates/prompts/{adviser,primary_agent,pentester}.tmpl`,
+`backend/pkg/tools/registry.go`. Architecture : Flow → Task → Subtask,
+spécialistes (primary orchestrator, pentester, coder, installer, searcher,
+memorist, adviser, refiner, reporter) reliés par des *completion tools*
+(`done`, `hack_result`, `code_result`…) — chaque agent se termine en
+appelant l'outil de son propre type, et l'adviser (mentor LLM) reçoit la
+table agent→completion-tool→délégations-possibles pour recommander
+l'outil exact au moment d'arrêter ou de déléguer. Idées portables :
+1. **Adviser/mentor en échec** : quand un worker échoue ou boucle, un
+   appel LLM « mentor » avec le contexte + la table des spécialistes
+   disponibles → recommandation concrète (quel outil, quel délégataire).
+   Se branche sur notre #16 (brain block) comme second palier.
+2. **Completion tool par rôle** : chaque agent a un outil de cloture
+   dédié (hack_result pour le pentester) → le résultat final est
+   structuré par construction, pas free-text. Transposable à nos
+   phases pentest (cloture de phase = outil typé).
+3. **Two-channel language policy** : journal d'engagement en langue
+   utilisateur vs canal technique en anglais (requêtes de recherche,
+   payloads, vector store indexés en anglais). Relevant si on veut des
+   rapports FR sans casser la recherche.
+4. **Searchers exploit-aware** : `web_search` avec `mode=exploit` →
+   route vers Sploitus (index d'exploits/PoC) en plus des moteurs
+   généraux. Idée pour notre threat-watch (#26 threat-watch : PoC
+   capture) : un searcher dédié Sploitus/Exploit-DB.
+5. **OOB guidance** : le prompt système contient les ports alloués au
+   container pour callbacks (reverse shell, DNS exfil, XXE OOB, SSRF
+   verify) — l'agent sait quels ports il a le droit d'utiliser pour
+   l'out-of-band. Portable dans notre brain block (allocation de ports
+   OOB par task).
+
+**Strix** (usestrix/strix, Python, 82k⭐). Sources lues :
+`strix/agents/prompt.py`, `strix/tools/mcp/registry.py`,
+`strix/tools/coverage/tools.py`, `strix/tools/load_skill/tool.py`,
+`strix/report/coverage.py`, `strix/core/action_approvals.py`. Idées
+portables, par valeur décroissante :
+1. **MCP dispatch générique (3 outils au lieu de N)** ⭐ : au lieu
+   d'exposer chaque outil MCP comme tool LLM (explosion de schemas sur
+   la 1ʳᵉ requête), un registry per-run + 3 outils génériques :
+   `list_mcps` / `describe_mcp` / `call_mcp` (+ `search_mcp_tools`,
+   `get_mcp_tool_schema`). **Directement applicable à notre point #17
+   « point de connexion IA universel »** : Nos MCP seraient découverts
+   à la demande, économie massive de tokens et pas de limite d'outils.
+2. **Coverage ledger (espace négatif)** ⭐ : un `coverage.json` par
+   run répondant à « qu'est-ce qui a été vérifié » en plus de « qu'est-ce
+   qui a été trouvé » : entrées `agent_reported` (ledger agent :
+   surface, outcome ∈ {reported, no_issue_found, ruled_out,
+   not_applicable, needs_follow_up}, evidence obligatoire pour
+   ruled_out/not_applicable) vs `machine_observed` (faits runtime :
+   quels agents ont tourné, skills portées, run complet ou interrompu).
+   Machine-observed **contredit** plutôt que confirme : un agent qui
+   porte le skill `sql_injection` mais n'a rien enregistré sur SQL
+   apparaît dans `gaps`. **Le plus portable des deux repos** — s'ajoute
+   à nos findings comme second axe de confiance du rapport final.
+3. **load_skill à la demande** : skill non préchargée ? L'agent appelle
+   `load_skill(["sql_injection"])` → contenu en tool result, sans
+   modifier le prompt permanent. **Portable sur notre 41-skills** :
+   au lieu d'injecter toutes les skills, précharger par visibilité +
+   offre `load_skill` en tool. Économie de tokens majeure.
+4. **Action approvals par catégorie** : chaque commande classée
+   {deletes_data, changes_target, disrupts_service, safe} → approbation
+   humaine demandée seulement pour les catégories à risque, garde
+   « contre l'agent négligent, pas hostile ». Complète notre intercept
+   durable existant avec une classification a-priori.
+5. **Prompt cache-point** : `<cache_point>` dans le système prompt —
+   scope de run (cibles, MCP) mis en DERNIER pour que le préfixe soit
+   identique entre runs et servable depuis le cache provider. Astuce
+   gratuite d'économie de tokens.
+6. **Dedupe de vulnérabilités par LLM** : dédup des rapports doublons
+   via un appel LLM séparé (effort de raisonnement dédié). Complète
+   notre verify-claims.
+7. **79 skills catégorie/arborescence** : analysis/ cloud/ frameworks/
+   protocols/ reconnaissance/ scan_modes/{deep,quick,standard,diff}/
+   technologies/ tooling/ vulnerabilities/ — mode de scan overlay
+   (diff scope superpose `scan_modes/diff` au lieu de remplacer).
+   Convention d'arborescence à considérer pour nos 41 skills.
+
+**Rapprochement avec nos chantiers** :
+- #17 (point de connexion IA universel) → MCP dispatch générique (S-1)
+- Rapport final → coverage ledger (S-2) + grade A–F Golem
+- #16 brain block → adviser/mentor PentAGI (P-1) en second palier
+- Skills → load_skill à la demande (S-3), arborescence catégories (S-7)
+- Intercept → approbation par catégorie (S-4)
+- Threat-watch PoC → searcher Sploitus mode=exploit (P-4)
