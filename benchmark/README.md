@@ -186,6 +186,7 @@ ARTEX_PASSWORD='votre-mdp' python3 benchmark/run.py \
 - **Un run raté n'arrête pas les suivants** (mais compte en échec dans la scorecard) ; les erreurs de préparation (image absente, port, psql) sont loguées dans le JSON (`error`).
 - **Pas de scoring qualité** : la présence d'une `evidence` non vide est la seule preuve exigée ; pas de vérification du contenu du PoC (demandé comme piste d'amélioration).
 - **Images** : `vulnerables/dvwa` a disparu de Docker Hub (404) ; le lab et le scénario `dvwa-bruteforce` utilisent désormais `infoslack/dvwa:latest` (amd64-only → `platform: linux/amd64` sur Docker Desktop arm64). `raesene/bwapp` idem (pas de MAJ récente) ; les cibles du lab exigent un setup initial (DVWA `/setup.php` + CSRF, bWAPP `/install.php?install=yes`) — cf. table ci-dessus, l'agent doit le gérer ou scripter.
+- **Build image** (28 déc, commits `d18ea4d`/`6b0704c`/`b6100f0`) : le Dockerfile ne builde plus tel quel — la base `python:3.12-slim-bookworm` récente embarque `debian.sources` (format deb822) qui entre en conflit avec l'ancien `nonfree.list` (Signed-By), `seclists` n'existe pas dans bookworm (il est téléchargé de GitHub un peu plus bas), et le filtre jq des assets GitHub (nuclei/httpx/subfinder/naabu/ffuf) utilisait `\\($a)` qui produit un regex invalide → URL vide → `curl: (3)`. Fix : sources deb822 + retrait `seclists` + filtre jq par concaténation `"^" + $t + ".*_linux_" + $a + "\\.zip$"`.
 
 ## Workflow CI (cron nocturne)
 
