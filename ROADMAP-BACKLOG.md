@@ -271,9 +271,15 @@ Audit fait du mécanisme existant : `llm_profiles` en DB (db/schema.sql:388),
   pipeline PTES 10 phases), guides `methodology/*.md`, mémoire (`experience.go`),
   boucle verify (`verify.go`), RoE/constraints (`constraints.go`).
 - Blocs de phase anglicisés (étaienent en chinois) + tests adaptés, passent.
+- **Vague d'anglicisation terminée (28 déc, `a018cce`+`e62f4ef`+`7cfa55a`) :
+  44 fichiers agent/ traduits — ~1365 lignes Han → 9, toutes les chaînes
+  visibles par le LLM (prompts système, descriptions d'outils, raisons
+  terminales, causes d'annulation, erreurs quota) sont en anglais. Les 9
+  restantes : noms de langue (zh/ja) et strings de test multibyte
+  intentionnelles. Build OK, `go test ./agent/ ./db/` OK.
 **Reste à faire :**
-- Angliciser le reste des prompts internes (toolcatalog, tools_insert,
-  goals/seedFirstIntent summaries, etc.) — progressif
+- Angliciser les prompts restants côté serveur (`server/server.go` ~312 lignes
+  Han, `server/errmsg_catalog.go` ~212) — scope séparé, non démarré
 - Profils de prompts par RÔLE (recon/exploit/verify/report) si besoin affiné
   au-delà des blocs de phase actuels
 - Garder la couche LLM interchangeable (gateway presets déjà là) ✅
