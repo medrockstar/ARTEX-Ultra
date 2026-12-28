@@ -304,16 +304,23 @@ function TaskDetailInner() {
   }
 
   if (!task) {
+    if (!loaded) {
+      return (
+        <div className="flex flex-1 items-center justify-center gap-2 p-10 text-muted-foreground text-sm">
+          <Spinner />
+          {t("header.loading")}
+        </div>
+      );
+    }
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-3 p-10 text-center">
-        <p className="text-muted-foreground">{loaded ? t("header.notFound", { id }) : t("header.loading")}</p>
-        {loaded && (
-          <Button asChild variant="outline">
-            <Link href="/function/tasks">
-              <ArrowLeftIcon /> {t("header.backToList")}
-            </Link>
-          </Button>
-        )}
+        <CircleAlertIcon className="size-6 text-muted-foreground" />
+        <p className="max-w-md text-muted-foreground">{t("header.notFound", { id })}</p>
+        <Button asChild variant="outline">
+          <Link href="/function/tasks">
+            <ArrowLeftIcon /> {t("header.backToList")}
+          </Link>
+        </Button>
       </div>
     );
   }
