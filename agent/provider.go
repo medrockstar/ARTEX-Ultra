@@ -332,6 +332,11 @@ func IsQuotaExhaustedMessage(message string) bool {
 		"billing hard limit", "billing_not_active", "credit balance", "insufficient credit",
 		"insufficient balance", "insufficient account balance", "balance is too low", "payment required", "status 402",
 		"balance insufficient", "quota insufficient", "quota used up", "account in arrears",
+		// Vendor-native Chinese error text. These are matched, not displayed, so
+		// they stay in the vendors' own wording (DeepSeek/Moonshot/DashScope etc.
+		// return "账户余额不足" / "余额不足" verbatim). Matching upstream text is
+		// not brain input and must not be translated or the classifier misses it.
+		"账户余额不足", "余额不足", "额度不足", "欠费",
 	}
 	for _, marker := range markers {
 		if strings.Contains(message, marker) {
