@@ -143,6 +143,40 @@ Chaque JSON contient : `started_at/finished_at`, `duration_seconds`, `task_id`, 
 
 Le mode `db` est un fallback quand l'API est indisponible (ou pour vérifier les données à la source), pas un mode « sans serveur » : l'agent ARTEX a besoin du serveur pour tourner.
 
+## Lab de test permanent + mode réseau
+
+Au-delà du mode « cible jetable » ci-dessus, un **lab permanent** de 5 cibles vulnérables vit
+sur le réseau Docker d'ARTEX (`docker-compose.lab.yml`) : les conteneurs ARTEX et les cibles
+partagent `artex-ultra_default`, donc **l'agent les atteint par DNS Docker** — les ports
+publiés sur l'hôte restent réservés aux checks humains.
+
+> ⚠️ Le même cadre d'usage s'applique : ne jamais pointer un scénario vers un asset réel.
+
+```bash
+# Démarrer / vérifier le lab (cibles + ready-check hôte + visibilité depuis l'agent)
+bash lab/up.sh
+
+# Run sur une cible du lab permanent : {TARGET_URL} devient http://lab-juice-shop:3000
+ARTEX_PASSWORD='votre-mdp' python3 benchmark/run.py \
+  --network artex-ultra_default --scenarios juice-shop-sqli-login \
+  --base-url http://127.0.0.1:18789 --password "$ARTEX_PASSWORD"
+```
+
+| Cible | URL vue par l'agent | Port hôte (checks) | Creds |
+|---|---|---|---|
+| juice-shop | `http://juice-shop:3000` | 18800 | — |
+| dvwa | `http://dvwa:80` | 18801 | `admin/password` (setup CSRF via `/setup.php`) |
+| bwapp | `http://bwapp:80` | 18802 | — (`/install.php?install=yes` pour ré-init) |
+| webgoat | `http://webgoat:8080` | 18803 | login `/WebGoat/login` |
+| mutillidae | `http://mutillidae:80` | 18804 | — |
+
+- `--network` (ou `ARTEX_BENCH_NETWORK`) : quand un réseau Docker est fourni, le runner
+  déclare la cible par son **nom de conteneur** sur ce réseau au lieu de `127.0.0.1:<port>`.
+  Indispensable car l'agent ARTEX tourne **dans un conteneur** : `127.0.0.1:<port hôte>`
+  y est injoignable. Le port hôte est quand même publié pour le ready-check côté hôte.
+- `lab/up.sh` vérifie la joignabilité **depuis l'agent** (`docker exec <agent> curl
+  http://<cible>:<port>/`) : c'est le test qui compte, pas le port hôte.
+
 ## Limites connues
 
 - **`kind: url`** : accepté par le schéma mais rejeté à l'exécution (seul `docker` est câblé) ; utile à terme pour cibler une cible déjà en marche.
@@ -151,7 +185,7 @@ Le mode `db` est un fallback quand l'API est indisponible (ou pour vérifier les
 - **`vulnclass_regex` s'applique à `vulnclass` OU `name`** : un finding nommé différemment de sa classe peut matcher sans être la vulnérabilité exacte visée.
 - **Un run raté n'arrête pas les suivants** (mais compte en échec dans la scorecard) ; les erreurs de préparation (image absente, port, psql) sont loguées dans le JSON (`error`).
 - **Pas de scoring qualité** : la présence d'une `evidence` non vide est la seule preuve exigée ; pas de vérification du contenu du PoC (demandé comme piste d'amélioration).
-- **Images** : `vulnerables/dvwa` n'est plus mise à jour (2021) mais reste fonctionnelle ; `raesene/bwapp` idem. Les cibles n'exigent aucun setup initial (à la différence de bWAPP qui demande normalement `install.php` — le runner ne l'automatise pas, l'agent doit le gérer ou vous pouvez le scripter).
+- **Images** : `vulnerables/dvwa` a disparu de Docker Hub (404) ; le lab et le scénario `dvwa-bruteforce` utilisent désormais `infoslack/dvwa:latest` (amd64-only → `platform: linux/amd64` sur Docker Desktop arm64). `raesene/bwapp` idem (pas de MAJ récente) ; les cibles du lab exigent un setup initial (DVWA `/setup.php` + CSRF, bWAPP `/install.php?install=yes`) — cf. table ci-dessus, l'agent doit le gérer ou scripter.
 
 ## Workflow CI (cron nocturne)
 
