@@ -357,15 +357,33 @@ var builtinSkillVisibility = map[string][]string{
 	"hexstrike": {"auto", "pentest", "worker"},
 	// Wave of skills mined from community subagent collections (backlog #22):
 	// offensive/defensive coverage gaps — cloud, AD, mobile, OSINT, post-ex/DFIR.
-	"cloud-security-review": {"auto", "pentest", "worker"},
-	"ad-identity-attacks":   {"pentest", "worker"},
-	"mobile-pentest":        {"pentest", "worker"},
-	"osint-footprinting":    {"auto", "pentest", "worker"},
+	"cloud-security-review":     {"auto", "pentest", "worker"},
+	"ad-identity-attacks":       {"pentest", "worker"},
+	"mobile-pentest":            {"pentest", "worker"},
+	"osint-footprinting":        {"auto", "pentest", "worker"},
 	"incident-forensics-postex": {"pentest", "worker"},
 	// osm-mined verification methodology (backlog #21): deterministic proof
 	// patterns and scope-validation for every offensive agent.
 	"evidence-canary-verification": {"auto", "pentest", "worker"},
 	"recon-ownership-attribution":  {"auto", "pentest", "worker"},
+	// Arsenal-kit adoption (backlog #24, MIT, © JoasASantos, attribution in
+	// ROADMAP-BACKLOG.md): deep AD, red-team ops, C2/redirector, exploit dev,
+	// and review playbooks. Offense skills → pentest+worker (specialized → no
+	// auto); decoy detection is defensive → all offensive agents.
+	"ad-acl-delegation-abuse":      {"pentest", "worker"},
+	"ad-adcs-escalation":           {"pentest", "worker"},
+	"ad-coercion-relay":            {"pentest", "worker"},
+	"ai-redteam":                   {"pentest", "worker"},
+	"c2-operations":                {"pentest", "worker"},
+	"code-audit-playbooks":         {"pentest", "worker"},
+	"container-security-playbooks": {"pentest", "worker"},
+	"decoy-honeypot-detection":     {"auto", "pentest", "worker"},
+	"exploit-development":          {"pentest", "worker"},
+	"pentest-internal-network":     {"pentest", "worker"},
+	"redirector-operations":        {"pentest", "worker"},
+	"red-team-operations":          {"pentest", "worker"},
+	"reverse-engineering-playbook": {"pentest", "worker"},
+	"vulnerability-playbooks":      {"auto", "pentest", "worker"},
 }
 
 // seedBuiltinSkillVisibility binds the shipped built-in skills to their default

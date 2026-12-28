@@ -717,3 +717,73 @@ minage osm (§21) sont intégrés :
 - **Visibilité** : les deux → auto+pentest+worker.
 - Ces deux skills s'attaquent directement au point fort de XBOW (preuves
   fiables) et au piège classique des agents (faux positifs scope).
+
+### 24. ✅ Minage arsenal-kit + Golem + Claude-BugHunter — 14 skills adoptés
+**Terminé (cette session)** : minage de 3 repos communautaires ; adoption
+sélective dans `skills/` (27 → 41 skills).
+
+**Sources & licences (compatibles AGPL-3.0 avec attribution)** :
+- **JoasASantos/artex-arsenal-kit** — MIT. Kit d'install de 29 skills +
+  29 custom-tools (script Python stdlib, kind=script, deferred), presets
+  MCP (HexStrike déjà fait en #hexstrike), règles intercept, adapters C2
+  (Sliver/Cobalt Strike/Adaptix), redirector, détection de decoys.
+  Targets upstream ARTEX v0.7.2 — contenu adopté, pas le code d'install.
+- **OSINT-TECHNOLOGIES/Golem** — CC0-1.0. Moteur d'attaque LLM-vs-LLM
+  adaptatif (attaquant + juge qui score), 200+ attaques statiques mappées
+  OWASP LLM Top 10, moteur de mutation de payloads, Pyramid Mode (3 phases
+  pour modèles lents), GSS score `max(0, 100 - SuccessRate% - 5×Critical
+  - 2×High)` grades A–F, rapport HTML+JSON one-click. **Idées portables
+  notées pour #50 (benchmark) et #14 (auto-évaluation)** : judge scoring,
+  mémoire des approches bloquées, mutation de payloads, mapping OWASP
+  LLM Top 10 → candidat #17+/phases.
+- **elementalsouls/Claude-BugHunter** — MIT (code) + CC BY 4.0 (contenu),
+  41k ⭐. 88 skills / 17 commandes / **681 patterns de rapports HackerOne
+  divulgés** sur 24 classes de vuln. Leur éval montre que les skills
+  coûtent 12-15k tokens/agent pour ~0 gain sur leurs tâches → leur moteur
+  est déterministe (scope, state, verdicts en code) et ne laisse au LLM
+  que recon/hunt/validate. **Confirme le choix #16** : cerveau pentest =
+  injection de contexte structuré + garde-fous code, pas un gros prompt.
+  Idées gardées pour plus tard : triage-validation (7-Question Gate anti
+  faux positifs), mid-engagement-ir-detection (SOC détecte → finding),
+  evidence-hygiene (PII/cookies des preuves), chaînes plateforme
+  (M365/Entra, Okta, vCenter, SSL-VPN).
+
+**Skills adoptées depuis arsenal-kit (14)** :
+- AD profond : `ad-acl-delegation-abuse` (ACL/délégation/LAPS/gMSA),
+  `ad-adcs-escalation` (ESC1–16), `ad-coercion-relay` (PetitPotam→ntlmrelayx).
+  Complètent `ad-identity-attacks` (qui reste : Kerberoasting/AS-REP base).
+- Ops red-team : `red-team-operations` (doctrine + playbooks de chaînes),
+  `c2-operations` (Sliver/Adaptix/CS + adapter ARTEX), `redirector-operations`
+  (hop MCP/HTTP + tunnel reverse long-poll, filtrage serveur).
+- Offense générique : `exploit-development` (PoC reproductible, mitigations,
+  weaponization boundaries), `vulnerability-playbooks` (bibliothèque greppable
+  de centaines de notes par classe), `pentest-internal-network` (AD/Windows/
+  IoT/OT-ICS), `ai-redteam` (LLM/agent attacks — chevauche Golem en théorie
+  applicative), `decoy-honeypot-detection` (défensif : détection ArtexPot/
+  canaries — politique : détection OK, opacité non).
+- Reviews : `code-audit-playbooks` (taint source-to-sink), `container-security
+  -playbooks` (SBOM/scan/escape), `reverse-engineering-playbook` (ELF/PE/APK/
+  WASM/firmware).
+
+**Exclusions (politique)** :
+- `stealth-fingerprint-control` + profil `opsec` + `strip-fingerprints` —
+  anti-forensics/untraceability refusé (politique permanente).
+- Dupliquées avec nos 27 existantes : `ad-credential-access` (≈
+  ad-identity-attacks), `ad-engagement-contract`, `end-to-end-pentest`,
+  `pentest-web-methodology`, `web-exploitation`, `web-payloads-advanced`
+  (≈ web-exploit/injection-advanced), `pentest-mobile` (≈ mobile-pentest),
+  `cloud-and-infra-security` (≈ cloud-security-review), `mobile-security-
+  playbooks`, `bugbounty-hunter`, `recon-oneliners`, `cve-research-fingerprint`
+  (≈ exploit-lookup), `post-exploitation` (≈ incident-forensics-postex).
+- `ad-recon-enum` (≈ osint-footprinting + recon-deep).
+
+**Visibilité** (via `builtinSkillVisibility`, insert-if-absent) : offense
+spécialisée → pentest+worker ; `decoy-honeypot-detection`,
+`vulnerability-playbooks` → auto+pentest+worker.
+
+**Fichiers** : `skills/ad-*` (3), `skills/ai-redteam`, `skills/c2-operations`,
+`skills/code-audit-playbooks`, `skills/container-security-playbooks`,
+`skills/decoy-honeypot-detection`, `skills/exploit-development`,
+`skills/pentest-internal-network`, `skills/redirector-operations`,
+`skills/red-team-operations`, `skills/reverse-engineering-playbook`,
+`skills/vulnerability-playbooks` ; `db/db.go` (bindings) ; total 41 skills.
