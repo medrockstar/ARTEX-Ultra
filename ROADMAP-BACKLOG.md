@@ -200,22 +200,26 @@ du prompt et qu'elle ne contredit pas le wrap-up.
 
 ## À FAIRE — BUILD & DÉPLOIEMENT ⬜
 
-### 12. ⬜ Rebuild de l'image Docker avec l'arsenal complet
-Une fois 9-11 faits :
+### 12. ✅ Rebuild de l'image Docker avec l'arsenal complet — fait (28 déc)
+Image `artex-ultra:local` reconstruite du HEAD `feature/supercharged` après 4 fixes
+Dockerfile (commits `d18ea4d`/`6b0704c`/`b6100f0`/`32a3de6` : deb822 apt, seclists,
+filtre jq release-assets, sources pipx git). Le build est reproductible : les couches
+lourdes (apt, Node, Playwright, pip, metasploit) sont en cache.
 ```
 cd web && npm run build:static && cd ..
 mkdir -p server/webui && cp -r web/out server/webui/dist
 CGO_ENABLED=0 GOARCH=arm64 go build -tags embedui -o dist/arm64/artex ./cmd/artex
-docker build -t artex:supercharged .
+docker build -t artex-ultra:local .
 ```
-⚠️ Build multi-arch arm64 = couches apt en émulation QEMU (lent). Prévoir 20-60 min.
 ⚠️ Le .env du deploy dir contient des secrets — ne pas le committer.
 
-### 13. ⬜ Redémarrer l'instance locale avec la nouvelle image
-docker-compose (deploy dir). Sauvegarder le volume postgres avant le swap
-si changement de schéma (migration idempotente prévue, mais prudence).
+### 13. ✅ Redémarrer l'instance locale avec la nouvelle image — fait (28 déc)
+`docker compose -f docker-compose.yml -f zz-ultra.override.yml up -d artex`.
+⚠️ Le restart régénère `/app/jwt.key` → re-minter les tokens (helper
+`/tmp/artex_token.py` le lit dynamiquement). `agent_experience` auto-créée
+par `db/schema.sql` au démarrage, LLM OmniRoute branché (80+ tasks rechargées).
 
-### 14. 🟡 Charger les 13 skills en DB (agent_visibility)
+### 14. ✅ Charger les 13 skills en DB (agent_visibility) + rétro validée en live — fait (28 déc)
 Vérifier que le runtime les charge (mécanisme : skills → meta-tool Skill).
 **Lab de test prêt** (commits `c0c19f4`/`f9c35c9`) : `docker-compose.lab.yml` +
 `lab/up.sh` — 5 cibles permanentes sur `artex-ultra_default` (juice-shop 3000,
@@ -226,9 +230,14 @@ DVWA : `vulnerables/dvwa` disparu de Docker Hub → `infoslack/dvwa:latest`
 (platform linux/amd64), DB init via `/setup.php` + CSRF user_token, creds
 admin/password. bWAPP init : `POST /install.php?install=yes`. Tous les checks
 host + agent sont verts (lab/up.sh).
-Reste : faire une première tâche de test sur une cible vulnérable locale pour valider
-que l'agent utilise les skills + l'arsenal (ex: lancer le scénario
-juice-shop-sqli-login du benchmark).
+**Validation end-to-end (28 déc)** : SQLi juice-shop complète (dump 25 users,
+23 tables, finding critical CWE-89, task #160) ; rétro #14 validée sur les
+deux chemins — goalless (task #161, grade B) ET goals-met (task #163,
+1 finding medium non trié → grade F, fix `54e0385` : la rétro ne se
+déclenchait pas sur le chemin goals-met, le plus courant). Entrées dans
+`agent_experience` avec `source_task_id`, activité `kind='retro'` dans le
+transcript. Gap noté : le seed ne parse pas une cible Docker-DNS
+(`http://juice-shop:3000`) → améliorer le parser ou pré-seeder les assets.
 
 ### 15. ⬜ Premier run réel du benchmark harness
 `python3 benchmark/run.py --network artex-ultra_default --scenarios juice-shop-sqli-login --base-url http://127.0.0.1:18789 --mode api`
