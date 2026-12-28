@@ -215,14 +215,25 @@ docker build -t artex:supercharged .
 docker-compose (deploy dir). Sauvegarder le volume postgres avant le swap
 si changement de schéma (migration idempotente prévue, mais prudence).
 
-### 14. ⬜ Charger les 13 skills en DB (agent_visibility)
+### 14. 🟡 Charger les 13 skills en DB (agent_visibility)
 Vérifier que le runtime les charge (mécanisme : skills → meta-tool Skill).
-Faire une première tâche de test sur une cible vulnérable locale pour valider
+**Lab de test prêt** (commits `c0c19f4`/`f9c35c9`) : `docker-compose.lab.yml` +
+`lab/up.sh` — 5 cibles permanentes sur `artex-ultra_default` (juice-shop 3000,
+dvwa/infoslack 80, bwapp 80, webgoat 8080, mutillidae 80), publiées côté hôte
+18800-18804, joignables depuis l'agent via DNS docker (`http://juice-shop:3000`,
+etc.) — `127.0.0.1:<port hôte>` est injoignable depuis le conteneur agent.
+DVWA : `vulnerables/dvwa` disparu de Docker Hub → `infoslack/dvwa:latest`
+(platform linux/amd64), DB init via `/setup.php` + CSRF user_token, creds
+admin/password. bWAPP init : `POST /install.php?install=yes`. Tous les checks
+host + agent sont verts (lab/up.sh).
+Reste : faire une première tâche de test sur une cible vulnérable locale pour valider
 que l'agent utilise les skills + l'arsenal (ex: lancer le scénario
 juice-shop-sqli-login du benchmark).
 
 ### 15. ⬜ Premier run réel du benchmark harness
-`python3 benchmark/run.py --scenario juice-shop-sqli-login --mode api`
+`python3 benchmark/run.py --network artex-ultra_default --scenarios juice-shop-sqli-login --base-url http://127.0.0.1:18789 --mode api`
+Le flag `--network` (ARTEX_BENCH_NETWORK, commit `c0c19f4`) adresse la cible par son
+nom de conteneur (docker DNS) au lieu de 127.0.0.1 — requis car l'agent tourne en conteneur.
 Générer la première scorecard. Si échec de l'agent : analyser (tooling manquant ?
 prompt ? budget turns trop court ?).
 
