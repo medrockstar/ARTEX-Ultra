@@ -281,12 +281,12 @@ locales (ollama etc.). **Détail à construire :**
 - Test de connexion + liste des modèles détectés (discovery déjà en place)
 - doc : comment ajouter un nouveau provider sans code (OpenAI-compatible = 90% du marché)
 
-#### 17bis. ⬜ Seed assets : parser les cibles Docker-DNS (gap observé 28 déc)
-Au premier run, le seed n'a pas su extraire de host/IP depuis
-`http://juice-shop:3000` (URL DNS docker du lab) — pas d'asset créé, l'agent
-a dû deviner la cible depuis le goal. Deux options :
-- améliorer le parser d'asset pour accepter un hostname docker (pas seulement IP/FQDN à point)
-- ou pré-seeder les 5 cibles du lab comme assets (`lab/up.sh` ou seed DB)
+#### 17bis. ✅ Seed assets : parser les cibles Docker-DNS — FIXÉ (28 déc, `876d799`)
+Cause racine : `reURL` avalait la ponctuation finale (`http://host:3000,`),
+`url.Parse` échouait sur le port invalide → seed silencieusement abandonné.
+Fix : trim de la ponctuation terminale avant parse (`reTrailingPunct`).
+Validé en live (task #165) : asset `service http://juice-shop:3000` créé
+automatiquement depuis la description. Pré-seed lab optionnel devenu inutile.
 
 ### 18. ✅ Mémoire d'expérience (item #11 des 50 améliorations)
 Base locale par type de cible : "sur ce framework, la vuln typique est X,
