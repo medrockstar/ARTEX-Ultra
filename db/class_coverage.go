@@ -51,43 +51,43 @@ type testDimension struct {
 // Aliases are matched case-insensitively against the asset's fact/finding text.
 // ASCII aliases are matched on word boundaries so "rce" does not hit "source".
 var (
-	dimAuth = testDimension{key: "auth", label: "认证与会话", aliases: []string{
+	dimAuth = testDimension{key: "auth", label: "Authentication and session", aliases: []string{
 		"认证", "登录", "会话", "session", "jwt", "token", "oauth", "sso",
 		"弱口令", "默认口令", "默认密码", "密码", "credential", "凭据",
 		"2fa", "mfa", "验证码", "captcha", "爆破", "brute", "锁定", "注册",
 		"找回密码", "reset password", "cookie", "cookies", "sessions", "tokens",
 	}}
-	dimAuthz = testDimension{key: "authz", label: "访问控制与越权", aliases: []string{
+	dimAuthz = testDimension{key: "authz", label: "Access control and authorization", aliases: []string{
 		"越权", "idor", "bola", "bfla", "访问控制", "权限校验", "未授权访问",
 		"privilege", "提权", "横向", "rbac", "租户", "tenant",
 	}}
-	dimInjection = testDimension{key: "injection", label: "注入与代码执行", aliases: []string{
+	dimInjection = testDimension{key: "injection", label: "Injection and code execution", aliases: []string{
 		"注入", "sqli", "sql injection", "nosql", "命令注入", "command injection",
 		"代码执行", "rce", "ssti", "模板注入", "ldap", "xpath", "表达式注入",
 		"ognl", "spel", "crlf", "header injection", "log4j",
 	}}
-	dimXSS = testDimension{key: "xss", label: "跨站脚本", aliases: []string{
+	dimXSS = testDimension{key: "xss", label: "Cross-site scripting", aliases: []string{
 		"xss", "跨站脚本", "跨站", "<script",
 	}}
-	dimSSRF = testDimension{key: "ssrf", label: "服务端请求伪造", aliases: []string{
+	dimSSRF = testDimension{key: "ssrf", label: "Server-side request forgery", aliases: []string{
 		"ssrf", "服务端请求伪造", "请求伪造", "云元数据", "元数据", "169.254.169.254",
 	}}
-	dimFile = testDimension{key: "file", label: "文件与反序列化", aliases: []string{
+	dimFile = testDimension{key: "file", label: "Files and deserialization", aliases: []string{
 		"上传", "upload", "下载", "download", "路径穿越", "目录穿越", "path traversal",
 		"lfi", "rfi", "文件包含", "xxe", "外部实体", "任意文件", "文件读取", "文件写入",
 		"反序列化", "deserialization", "unserialize",
 	}}
-	dimLogic = testDimension{key: "logic", label: "业务逻辑与竞态", aliases: []string{
+	dimLogic = testDimension{key: "logic", label: "Business logic and race conditions", aliases: []string{
 		"业务逻辑", "逻辑漏洞", "竞态", "race", "条件竞争", "批量赋值", "mass assignment",
 		"支付", "订单", "优惠券", "重放", "replay", "限购", "并发",
 	}}
-	dimExposure = testDimension{key: "exposure", label: "信息暴露与配置", aliases: []string{
+	dimExposure = testDimension{key: "exposure", label: "Information exposure and configuration", aliases: []string{
 		"信息泄露", "敏感信息", "泄露", "disclosure", "备份", "backup", ".git", ".env",
 		"swagger", "actuator", "debug", "调试", "目录遍历", "目录扫描", "robots",
 		"源码", "配置错误", "cors", "跨域", "host header", "缓存", "cache",
 		"open redirect", "重定向", "默认页面", "错误页", "stack trace", "堆栈",
 	}}
-	dimService = testDimension{key: "service", label: "服务面与已知漏洞", aliases: []string{
+	dimService = testDimension{key: "service", label: "Services and known vulnerabilities", aliases: []string{
 		"端口", "端口扫描", "nmap", "服务识别", "banner", "版本", "cve",
 		"弱口令", "默认口令", "未授权访问", "redis", "mongodb", "mysql", "ftp",
 		"smb", "rdp", "ssh", "docker", "kubernetes", "k8s", "nacos",

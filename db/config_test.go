@@ -27,7 +27,14 @@ func TestPoolProfilesOrder(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(func() { d.Exec(`DELETE FROM llm_profiles WHERE id=$1`, id) })
+		t.Cleanup(func() {
+			d.Exec(`DELETE FROM llm_profiles WHERE id=$1`, id)
+			// Running inside one server process, a cancelled test can die before its
+			// cleanups run and leave the row behind. Names are unique, so the next run
+			// would then fail on insert. Drop a stale row for this name up front: a
+			// fresh insert auto-assigns the sequence instead of reusing the dead id.
+			d.Exec(`DELETE FROM llm_profiles WHERE name=$1`, name)
+		})
 		return id
 	}
 	lo := mk("t-pool-lo", 1, false, "k1")

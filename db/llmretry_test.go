@@ -27,7 +27,11 @@ func TestProfileRetryRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { d.Exec(`DELETE FROM llm_profiles WHERE id=$1`, id) })
+	t.Cleanup(func() {
+		// See TestPoolProfilesOrder: a cancelled run can leak the row, and the unique
+		// name would then break the next insert.
+		d.Exec(`DELETE FROM llm_profiles WHERE id=$1 OR name=$2`, id, "t-retry-roundtrip")
+	})
 
 	got, err := d.ProfileByID(id)
 	if err != nil || got == nil {
@@ -80,7 +84,11 @@ func TestProfileRetryClampedOnSave(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { d.Exec(`DELETE FROM llm_profiles WHERE id=$1`, id) })
+	t.Cleanup(func() {
+		// See TestPoolProfilesOrder: a cancelled run can leak the row, and the unique
+		// name would then break the next insert.
+		d.Exec(`DELETE FROM llm_profiles WHERE id=$1 OR name=$2`, id, "t-retry-clamp")
+	})
 	got, err := d.ProfileByID(id)
 	if err != nil || got == nil {
 		t.Fatalf("ProfileByID: %v", err)
