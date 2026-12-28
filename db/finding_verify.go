@@ -11,11 +11,12 @@ import (
 // inside an evidence transaction. taskID>0 restricts the write to findings that
 // belong to that task (findings whose task was deleted keep NULL task_id and
 // remain verifiable by any in-task caller).
-// confirmed=true → verified_at；confirmed=false → disputed_at。仅回填时间与
-// verification_note，不改 findings.status（处置状态仍由人工/平台流程管理）。
+// confirmed=true → verified_at; confirmed=false → disputed_at. Only backfills
+// the timestamps and verification_note; does not change findings.status
+// (disposition stays owned by the human/platform workflow).
 func VerifyFindingTx(ctx context.Context, tx *sql.Tx, findingID, taskID int64, confirmed bool, note string) error {
 	if note == "" {
-		return errors.New("verification_note 不能为空")
+		return errors.New("verification_note must not be empty")
 	}
 	var fTask sql.NullInt64
 	if err := tx.QueryRow(`SELECT task_id FROM findings WHERE id=$1`, findingID).Scan(&fTask); err != nil {
@@ -25,7 +26,7 @@ func VerifyFindingTx(ctx context.Context, tx *sql.Tx, findingID, taskID int64, c
 		return err
 	}
 	if taskID > 0 && fTask.Valid && fTask.Int64 != taskID {
-		return errors.New("finding 不属于当前任务")
+		return errors.New("finding does not belong to this task")
 	}
 	now := time.Now().UTC()
 	query := `UPDATE findings SET disputed_at=$1, verification_note=$2 WHERE id=$3`

@@ -8,7 +8,7 @@ import (
 )
 
 // ErrFindingChainNotFound is returned when a chain id does not exist.
-var ErrFindingChainNotFound = errors.New("漏洞链不存在")
+var ErrFindingChainNotFound = errors.New("finding chain does not exist")
 
 // FindingChain is one stored vulnerability chain: a named, ordered group of
 // findings that combine into a single attack path, with the agent-written
@@ -96,10 +96,10 @@ type RecordFindingChainInput struct {
 // Returns the chain id and the aggregated severity.
 func RecordFindingChain(ctx context.Context, d *DB, in RecordFindingChainInput) (int64, string, error) {
 	if in.ChainName == "" || in.Narrative == "" || in.Impact == "" {
-		return 0, "", errors.New("chain_name / narrative / impact 不能为空")
+		return 0, "", errors.New("chain_name / narrative / impact must not be empty")
 	}
 	if len(in.FindingIDs) < 2 {
-		return 0, "", errors.New("至少需要两个 finding 才能构成漏洞链")
+		return 0, "", errors.New("at least two findings are required to form a chain")
 	}
 	tx, err := d.Begin()
 	if err != nil {
@@ -118,7 +118,7 @@ func RecordFindingChain(ctx context.Context, d *DB, in RecordFindingChainInput) 
 			return 0, "", err
 		}
 		if in.TaskID > 0 && fTask.Valid && fTask.Int64 != in.TaskID {
-			return 0, "", errors.New("finding 不属于当前任务")
+			return 0, "", errors.New("finding does not belong to this task")
 		}
 		sev = append(sev, fSev)
 	}
