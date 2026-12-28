@@ -49,7 +49,7 @@ func TestChainFindings(t *testing.T) {
 	if !strings.Contains(got, "aggregated severity: critical") {
 		t.Fatalf("expected boosted critical, got: %s", got)
 	}
-	if !strings.Contains(got, "未复验") {
+	if !strings.Contains(got, "not re-verified") {
 		t.Fatalf("expected unverified warning, got: %s", got)
 	}
 
@@ -62,7 +62,7 @@ func TestChainFindings(t *testing.T) {
 	}
 
 	// Unknown finding id → error.
-	if got := callChainFindings(t, ts, `{"chain_name":"x","findings_ids":[`+int64Str(id1)+`,999999],"narrative":"n","impact":"i"}`); !strings.Contains(got, "漏洞不存在") {
+	if got := callChainFindings(t, ts, `{"chain_name":"x","findings_ids":[`+int64Str(id1)+`,999999],"narrative":"n","impact":"i"}`); !strings.Contains(got, "finding does not exist") {
 		t.Fatalf("expected not-found error, got: %s", got)
 	}
 
@@ -75,7 +75,7 @@ func TestChainFindings(t *testing.T) {
 	ts2 := NewToolSet(d.Exploration(task2.ExplorationID), "fixture")
 	ts2.taskID = task2.ID
 	other := chainTestFinding(t, ts2, "high")
-	if got := callChainFindings(t, ts, `{"chain_name":"x","findings_ids":[`+int64Str(id1)+`,`+int64Str(other)+`],"narrative":"n","impact":"i"}`); !strings.Contains(got, "不属于当前任务") {
+	if got := callChainFindings(t, ts, `{"chain_name":"x","findings_ids":[`+int64Str(id1)+`,`+int64Str(other)+`],"narrative":"n","impact":"i"}`); !strings.Contains(got, "does not belong to this task") {
 		t.Fatalf("expected task mismatch error, got: %s", got)
 	}
 

@@ -81,9 +81,9 @@ func budgetObserve(ctx context.Context, emit func(db.Activity), taskID int64, u 
 		log.Printf("[budget] task %d exceeded token budget: %d/%d", taskID, st.TokensUsed, st.Budget)
 		if emit != nil {
 			emit(db.Activity{Kind: "budget_exceeded",
-				Summary: firstLine("Token 预算已用尽：" + strconv.FormatInt(st.TokensUsed, 10) + "/" + strconv.Itoa(st.Budget), 200),
-				Detail: "本任务 token 预算 " + strconv.Itoa(st.Budget) + " 已被当前累计用量 " +
-					strconv.FormatInt(st.TokensUsed, 10) + " 达到/超过；本轮收尾后不再开新 run。",
+				Summary: firstLine("Token budget exhausted: " + strconv.FormatInt(st.TokensUsed, 10) + "/" + strconv.Itoa(st.Budget), 200),
+				Detail: "This task's token budget of " + strconv.Itoa(st.Budget) + " has been reached/exceeded by the current cumulative usage of " +
+					strconv.FormatInt(st.TokensUsed, 10) + "; no new run will be started after this round's wrap-up.",
 			})
 		}
 	}
@@ -120,7 +120,7 @@ func roi(tokens, verified int64) float64 {
 
 // budgetGateRefused is the terminal text injected when a run is refused at the
 // gate so the trace explains why nothing happened.
-const budgetGateRefused = "任务 token 预算已用尽（per-engagement budget）：本 run 未启动。请提高 tasks.token_budget 或结束任务。"
+const budgetGateRefused = "Task token budget exhausted (per-engagement budget): this run was not started. Raise tasks.token_budget or end the task."
 
 // taskBudget reads the run's budget snapshot via the store's DB handle (already
 // injected in Worker.execute as ts). nil store → nil (budget disabled).

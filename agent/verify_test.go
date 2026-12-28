@@ -58,7 +58,7 @@ func TestVerifyFindingVerdicts(t *testing.T) {
 		t.Fatalf("disputed_at not set: %+v %v", f2, err)
 	}
 
-	if got := call(`{"finding_id":999999,"confirmed":true,"verification_note":"x"}`); !strings.Contains(got, "漏洞不存在") {
+	if got := call(`{"finding_id":999999,"confirmed":true,"verification_note":"x"}`); !strings.Contains(got, "finding does not exist") {
 		t.Fatal(got)
 	}
 	if got := call(`{"finding_id":` + int64Str(id) + `,"confirmed":true,"verification_note":""}`); !strings.Contains(got, "verification_note") {

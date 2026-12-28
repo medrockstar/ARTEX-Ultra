@@ -40,16 +40,16 @@ func (t *ToolSet) SetExecutorStore(s ExecutorStore) { t.exec = s }
 // trusted infrastructure configured by the operator.
 func (t *ToolSet) remoteExec() actool.CoreTool {
 	return writeTool("remote_exec",
-		"在远程攻击机（Kali/Parrot 等 SSH 执行器）上执行命令，用于调用目标机上才有的完整攻击工具链（nmap/sqlmap/metasploit/hydra 等）。executor=执行器名称，command=要执行的 shell 命令，timeout_ms 可选（默认 120 秒，上限 600 秒）。命令文本同样受 RoE 出站范围约束。",
+		"Execute commands on a remote attack machine (SSH executor such as Kali/Parrot), to invoke the full attack toolchain (nmap/sqlmap/metasploit/hydra etc.) that only exists on the attack machine. executor=executor name, command=shell command to run, timeout_ms optional (default 120 s, cap 600 s). The command text is likewise bound by the RoE outbound scope.",
 		obj(map[string]any{
-			"executor":   str("SSH 执行器名称（operator 在设置里配置的攻击机）"),
-			"command":    str("要在攻击机上执行的 shell 命令"),
-			"timeout_ms": intp("可选，超时毫秒数，默认 120000，上限 600000"),
+			"executor":   str("SSH executor name (the attack machine configured by the operator in settings)"),
+			"command":    str("shell command to execute on the attack machine"),
+			"timeout_ms": intp("optional, timeout in milliseconds, default 120000, cap 600000"),
 		},
 			"executor", "command"),
 		func(ctx context.Context, args json.RawMessage) (actool.Result, error) {
 			if t.exec == nil {
-				return actool.Errorf("remote_exec 不可用：未配置远程执行器注册表。请先在设置里添加 SSH 攻击机。"), nil
+				return actool.Errorf("remote_exec unavailable: no remote executor registry configured. Add an SSH attack machine in settings first."), nil
 			}
 			var in struct {
 				Executor  string `json:"executor"`
@@ -62,7 +62,7 @@ func (t *ToolSet) remoteExec() actool.CoreTool {
 			in.Executor = strings.TrimSpace(in.Executor)
 			in.Command = strings.TrimSpace(in.Command)
 			if in.Executor == "" || in.Command == "" {
-				return actool.Errorf("executor 和 command 必填"), nil
+				return actool.Errorf("executor and command are required"), nil
 			}
 			// Resolve by name; include the available names in the error so the
 			// model can self-correct without another tool roundtrip.

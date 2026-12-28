@@ -29,15 +29,15 @@ type XPStore interface {
 // recallExperience builds the read tool: query lessons by target fingerprint.
 func (t *ToolSet) recallExperience() actool.CoreTool {
 	return readTool("recall_experience",
-		"经验记忆（跨任务全局）：按目标指纹查询以往任务沉淀的经验——「这类框架/产品上，典型漏洞是什么、什么 payload 有效、什么坑要避开」。开始探索一类新目标（新框架/新产品指纹）前先查；同一 scope 可传多个变体（如 framework:thinkphp、framework:thinkphp5）。参数：scopes(必填,1-5 个指纹)、kind(可选：observed=观察事实 / technique=有效手法 / lesson=教训坑点)、limit(默认 20,上限 100)。返回 {entries:[{scope,kind,entry,updated_at}], scopes}。指纹约定：framework:<名称> / product:<名称> / stack:<名称> / generic:<主题>。",
+		"Experience memory (global, cross-task): query lessons deposited by past tasks by target fingerprint — \"on this kind of framework/product, what are the typical vulnerabilities, which payloads work, which pitfalls to avoid\". Check before exploring a new class of target (new framework/product fingerprint); multiple variants for the same scope may be passed (e.g. framework:thinkphp, framework:thinkphp5). Parameters: scopes (required, 1-5 fingerprints), kind (optional: observed=observed fact / technique=proven technique / lesson=pitfall), limit (default 20, cap 100). Returns {entries:[{scope,kind,entry,updated_at}], scopes}. Fingerprint convention: framework:<name> / product:<name> / stack:<name> / generic:<topic>.",
 		obj(map[string]any{
-			"scopes": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "目标指纹数组(1-5个)：framework:thinkphp、product:用友-OA、stack:apache-struts、generic:smb 枚举 等，小写"},
-			"kind":   map[string]any{"type": "string", "enum": []string{"", "observed", "technique", "lesson"}, "description": "可选；只看某一类经验时传，省略=全类"},
-			"limit":  intp("可选；最多返回条数，默认 20，上限 100"),
+			"scopes": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "array of target fingerprints (1-5): framework:thinkphp, product:yonyou-oa, stack:apache-struts, generic:smb-enumeration etc., lowercase"},
+			"kind":   map[string]any{"type": "string", "enum": []string{"", "observed", "technique", "lesson"}, "description": "optional; pass to view one kind only, omit = all kinds"},
+			"limit":  intp("optional; max entries to return, default 20, cap 100"),
 		}),
 		func(ctx context.Context, in json.RawMessage) (actool.Result, error) {
 			if t.xp == nil {
-				return actool.Errorf("recall_experience 经验存储不可用（未接线）"), nil
+				return actool.Errorf("recall_experience: experience store unavailable (not wired)"), nil
 			}
 			var a struct {
 				Scopes []string `json:"scopes"`
@@ -54,7 +54,7 @@ func (t *ToolSet) recallExperience() actool.CoreTool {
 				}
 			}
 			if len(scopes) == 0 {
-				return actool.Errorf("scopes 必填：至少一个目标指纹，如 framework:thinkphp"), nil
+				return actool.Errorf("scopes is required: at least one target fingerprint, e.g. framework:thinkphp"), nil
 			}
 			if len(scopes) > 5 {
 				scopes = scopes[:5]
@@ -90,15 +90,15 @@ func (t *ToolSet) recallExperience() actool.CoreTool {
 // recordExperience builds the write tool: persist one lesson for future tasks.
 func (t *ToolSet) recordExperience() actool.CoreTool {
 	return writeTool("record_experience",
-		"经验记忆（跨任务全局）：把本次任务学到的可复用经验写入记忆库，供以后对同类目标的任务直接复用。写【通用、脱离本次具体 IP/域名也成立】的经验——具体目标的敏感细节留在探索图里，不进全局记忆。何时写：确认一个有效手法(technique)、确证一个目标指纹的关键观察(observed)、踩到一个坑/误报(lesson)。同一 scope+kind+内容重复写是幂等的（只刷新时间，不会重复）。参数：scope(目标指纹)、kind、entry(一句话经验，≤500字符，具体到可执行)。",
+		"Experience memory (global, cross-task): write reusable lessons learned in this task to the memory store so later tasks against the same kind of target can reuse them directly. Write lessons that are GENERAL and hold even without this task's specific IP/domain — sensitive details of the concrete target stay in the exploration graph, not in global memory. When to write: confirming a proven technique (technique), confirming a key observation for a target fingerprint (observed), or hitting a pitfall/false positive (lesson). Repeated writes with the same scope+kind+content are idempotent (only refreshes the timestamp, no duplicates). Parameters: scope (target fingerprint), kind, entry (one-sentence lesson, ≤500 chars, concrete and actionable).",
 		obj(map[string]any{
-			"scope": str("目标指纹，如 framework:thinkphp / product:exchange2016 / stack:django / generic:smb。小写、短前缀，不要写成整句"),
-			"kind":  map[string]any{"type": "string", "enum": []string{"observed", "technique", "lesson"}, "description": "observed=该类目标的关键观察事实；technique=已验证有效的手法/payload/命令；lesson=无效尝试/误报/坑点"},
-			"entry": str("一句话经验，≤500字符，要具体可执行：「ThinkPHP 5.x rce 入口 /index.php?s=/index/\\think\\app/invokefunction，payload 参考 technique 类既有记录」这样带路径/参数的写法，不要写「thinkphp 有 rce」这种空话"),
+			"scope": str("target fingerprint, e.g. framework:thinkphp / product:exchange2016 / stack:django / generic:smb. Lowercase, short prefix; do not write whole sentences"),
+			"kind":  map[string]any{"type": "string", "enum": []string{"observed", "technique", "lesson"}, "description": "observed=key observed fact about this class of target; technique=verified working technique/payload/command; lesson=failed attempt/false positive/pitfall"},
+			"entry": str("one-sentence lesson, ≤500 chars, must be concrete and actionable: write it with paths/params like \"ThinkPHP 5.x RCE entry /index.php?s=/index/\\think\\app/invokefunction, payload see existing technique records\", not vague statements like \"thinkphp has an RCE\""),
 		}),
 		func(ctx context.Context, in json.RawMessage) (actool.Result, error) {
 			if t.xp == nil {
-				return actool.Errorf("record_experience 经验存储不可用（未接线）"), nil
+				return actool.Errorf("record_experience: experience store unavailable (not wired)"), nil
 			}
 			var a struct {
 				Scope string `json:"scope"`
@@ -109,7 +109,7 @@ func (t *ToolSet) recordExperience() actool.CoreTool {
 				return actool.Errorf(err.Error()), nil
 			}
 			if strings.TrimSpace(a.Scope) == "" || strings.TrimSpace(a.Entry) == "" {
-				return actool.Errorf("scope 与 entry 必填"), nil
+				return actool.Errorf("scope and entry are required"), nil
 			}
 			id, err := t.xp.RecordExperience(a.Scope, a.Kind, a.Entry, t.taskID)
 			if err != nil {
