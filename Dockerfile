@@ -49,7 +49,7 @@ ARG TARGETARCH
 #   * hashcat pulls libpocl2 (OpenCL CPU runtime, ~80 MB) as a dependency.
 #     It's kept because password-cracking is a core pentest capability; drop
 #     it if image size becomes critical (john covers basic hashing needs).
-RUN echo "deb http://deb.debian.org/debian bookworm non-free non-free-firmware" > /etc/apt/sources.list.d/nonfree.list \
+RUN printf 'Types: deb\nURIs: http://deb.debian.org/debian\nSuites: bookworm bookworm-updates\nComponents: main non-free non-free-firmware\nSigned-By: /usr/share/keyrings/debian-archive-keyring.gpg\n' > /etc/apt/sources.list.d/nonfree.sources \
     && apt-get update \
     && apt-get install -y --no-install-recommends \
       ca-certificates ripgrep curl wget vim git jq unzip xz-utils bzip2 tar gnupg \
