@@ -580,6 +580,21 @@ Decide→Act avec critère d'arrêt **qualitatif** (pas un compteur d'itération
   Postgres réel `TestInterceptRecallAndStaleSweep` (recall, non-rappel
   input différent, non-rappel hors fenêtre, sweep → denied/stale).
 - [x] (Agent) hygiène prompt : refus des valeurs secret-shaped avant LLM
+- [x] **#14 auto-évaluation post-tâche — fait** : `server/taskretro.go` —
+  au règlement d'une tâche (chemin goalless→done `engine.go` + `settleTask`
+  `engine_timeout.go`, fire-and-forget après le CAS gagnant), évaluation
+  déterministe sans LLM : comptage findings (confirmés/FP/untriaged, par
+  sévérité) via `ListFindingsPage`, **grade A–F** style Golem (A=décisif
+  sans bruit ni dette, B=sain, C=bruité, D=interrupte/tri-série, F=dette
+  non triée), note d'outcome (enregistrée kind=`observed`) + leçons
+  dérivées (FP→calibrer confiance, timeout+dette→budgéter le tri,
+  kind=`lesson`) écrites dans la mémoire d'expérience (`RecordExperience`,
+  scopes `generic:task-outcome`/`generic:task-lessons`, attribuées à la
+  tâche source) + activité transcript `kind='retro'`. Zéro risque pour le
+  settlement : erreurs loguées/avalées, `recover()`, goroutine détachée.
+  Tests `TestRetroGrade`, `TestRetroLessonAndOutcomeNotes`,
+  `TestRetroRecordsExperience` (PG réel). Palier 2 (adviser LLM PentAGI
+  §26 P-1) restera en backlog.
 - [x] (Benchmark) verify-claims : scorecard re-dérivable des artifacts
   — **fait** (`58e99eb`) : `benchmark/verify_claims.py` re-dérive les agrégats
   par scénario depuis `benchmark/results/*.json`, cross-checks

@@ -221,6 +221,9 @@ func (e *Engine) settleTask(ctx context.Context, t *Task) {
 		log.Printf("[deadline] task %s failed to persist terminal state: %v", t.ID, err)
 	case won:
 		log.Printf("[deadline] task %s settlement finished, terminal state=%s", t.ID, status)
+		// #14 任务级自动复盘：超时/终局收尾后评估并沉淀经验（fire-and-forget,
+		// 错误全吞——复盘失败不影响已落定的终态）。met → done 走 done 语义。
+		go e.runTaskRetro(ctx, t, status)
 	default:
 		log.Printf("[deadline] task %s was already terminal at settlement, keeping its state", t.ID)
 	}

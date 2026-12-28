@@ -895,6 +895,9 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 				} else if won {
 					e.emitActivity(t, db.Activity{Worker: "system", Kind: "text",
 						Summary: goallessTaskDoneSummary})
+					// #14 任务级自动复盘：终态落定后评估并沉淀经验（纯 SQL+启发式，
+					// 无 LLM 调用，绝不阻塞收尾路径——错误全被吞掉）。
+					go e.runTaskRetro(ctx, t, "done")
 				}
 			}
 			return // goalless 分支永不进入 planner.Plan
