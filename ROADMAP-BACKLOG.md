@@ -300,15 +300,31 @@ Audit fait du mécanisme existant : `llm_profiles` en DB (db/schema.sql:388),
    (`账户余额不足`, `余额不足`, `额度不足`, `欠费`) sont ré-ajoutés au
    classifieur (matchés, jamais affichés). `go test ./server/` vert sur base
    propre (22s) ; `./traffic/` ok.
+ - **Anglicisation COMPLÈTE (28 déc, `b9493cd`→`51d31ee`)** : logger,
+   `intercept/prompt.go` — exception assumée, ses labels de verdict
+   (`实际操作：`…) sont parsés par `HasPrefix`, donc non traduits —
+   `server/orchestration.go` (14 descriptions d'outils), `server/engine.go`,
+   `server/roadmap.go`, `db/` **entier** (~420 lignes sur 18 fichiers) et
+   `db/db.go`. Frontière respectée : restent en coréen ou en chinois les strings
+   persistés ou matchés (noms de règles `[内置]`, seeds `builtinAgents`,
+   `WHERE` de migration `legacy*`, marqueurs quota revendeurs, raisons
+   d'approbation affichées par l'UI) et les payloads `writeErr`.
 **Reste à faire :**
-- Angliciser les prompts restants côté serveur (`server/orchestration.go`
-  ~158 Han, `server/notifier.go` ~132, `server/engine.go` ~105,
-  `server/task_llm.go` ~54 ; `server/errmsg_catalog.go` ~212 à auditer —
-  probablement user-facing coréen, à NE PAS traduire)
-- `intercept/prompt.go` (~85 Han, `review_context_test` attend l'anglais)
 - Profils de prompts par RÔLE (recon/exploit/verify/report) si besoin affiné
   au-delà des blocs de phase actuels
-- Garder la couche LLM interchangeable (gateway presets déjà là) ✅
+
+### 16bis. ✅ Page Roadmap + aide contextuelle UI (28 déc)
+- `GET /api/system/roadmap` (`server/roadmap.go` + test) : relit
+  `ROADMAP-BACKLOG.md` **à chaque requête** (pas d'embed, pas de build-time),
+  garde-fou marker `ROADMAP` dans les 64 premiers octets + plafond 4 Mio pour
+  qu'un `-roadmap` mal renseigné ne devienne pas une lecture de fichier
+  arbitraire. Flag `-roadmap <dir>` (`8ff0bff`), vide = endpoint 404 ; l'image
+  copie le backlog et passe `-roadmap /app`.
+- Page `/system/roadmap` (`f1d071b`) : rendu markdown (react-markdown + GFM),
+  bouton rafraîchir, horodatage de modif, état explicite « document non
+  embarqué » quand 404. Entrée sidebar + clés `roadmap.*` dans les 5 locales.
+- `HelpTip` (`8c8cd32`) branché sur la création de tâche (`e892be2`) :
+  scope/intercept, chaîne LLM, règles d'interception.
 
 ### 17. ✅ Point d'accès universel pour brancher n'importe quelle IA — déjà construit, doc livrée (28 déc)
 Audit complet : le mécanisme existait à ~95%. CRUD profils complet
