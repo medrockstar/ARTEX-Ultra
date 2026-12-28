@@ -419,8 +419,8 @@ def run_scenario(scenario, args):
         run_record["success"] = bool(ok) and not timed_out
         run_record["all_findings"] = findings
         run_record["matched_findings"] = [
-            {"vulnclass": f.get("vulnclass"), "severity": f.get("severity"),
-             "status": f.get("status"), "name": f.get("name")}
+            {k: f.get(k) for k in ("vulnclass", "severity", "status", "name",
+                                   "evidence", "summary")}
             for f in matched]
         print("  [eval] success=%s (%d findings retenus / %d remontés)" %
               (run_record["success"], len(matched), len(findings)))

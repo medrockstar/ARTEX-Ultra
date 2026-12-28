@@ -239,12 +239,23 @@ déclenchait pas sur le chemin goals-met, le plus courant). Entrées dans
 transcript. Gap noté : le seed ne parse pas une cible Docker-DNS
 (`http://juice-shop:3000`) → améliorer le parser ou pré-seeder les assets.
 
-### 15. ⬜ Premier run réel du benchmark harness
+### 15. ✅ Premier run réel du benchmark harness — VALIDÉ (28 déc)
 `python3 benchmark/run.py --network artex-ultra_default --scenarios juice-shop-sqli-login --base-url http://127.0.0.1:18789 --mode api`
 Le flag `--network` (ARTEX_BENCH_NETWORK, commit `c0c19f4`) adresse la cible par son
 nom de conteneur (docker DNS) au lieu de 127.0.0.1 — requis car l'agent tourne en conteneur.
-Générer la première scorecard. Si échec de l'agent : analyser (tooling manquant ?
-prompt ? budget turns trop court ?).
+**Résultats (2 runs, task #161 puis #164) :**
+- Run #1 (`<046bb5b`) : échec `target_not_ready` — ready-check utilisait l'URL docker-DNS
+  injoignable depuis le runner. Fix `046bb5b` : ready-check toujours sur host port.
+- Run #2 (task #164) : **success=True** en 504s — 2 findings avec PoC + evidence
+  (admin config API sans auth CWE-200 medium ; /ftp listing non authentifié CWE-548 high).
+  Le regex `(?i)sql|injection|auth` matche via "auth". L'agent a aussi exécuté la
+  SQLi login ciblée (PoC POST /rest/user/login `' OR 1=1--` → auth admin@juice-sh.op)
+  mais l'a enregistrée comme technique dans `agent_experience` plutôt que comme finding.
+- **Capitalisation mémoire confirmée** : entrées `product:owasp-juice-shop`
+  (technique SQLi PoC, surface recon GET, leçon traps) persistées et réutilisables.
+- Grade tâche F (2 findings untriaged) — le triage post-run reste à construire (#retro).
+- Fix cosmétique : projection `matched_findings` du JSON inclut désormais evidence+summary.
+- Gap restant : seed ne parse pas les hostnames docker-DNS → 17bis.
 
 ---
 
@@ -269,6 +280,13 @@ locales (ollama etc.). **Détail à construire :**
   base_url + api_key + model ; Anthropic ; ollama local ; Azure ; Bedrock…)
 - Test de connexion + liste des modèles détectés (discovery déjà en place)
 - doc : comment ajouter un nouveau provider sans code (OpenAI-compatible = 90% du marché)
+
+#### 17bis. ⬜ Seed assets : parser les cibles Docker-DNS (gap observé 28 déc)
+Au premier run, le seed n'a pas su extraire de host/IP depuis
+`http://juice-shop:3000` (URL DNS docker du lab) — pas d'asset créé, l'agent
+a dû deviner la cible depuis le goal. Deux options :
+- améliorer le parser d'asset pour accepter un hostname docker (pas seulement IP/FQDN à point)
+- ou pré-seeder les 5 cibles du lab comme assets (`lab/up.sh` ou seed DB)
 
 ### 18. ✅ Mémoire d'expérience (item #11 des 50 améliorations)
 Base locale par type de cible : "sur ce framework, la vuln typique est X,
