@@ -276,7 +276,16 @@ Audit fait du mécanisme existant : `llm_profiles` en DB (db/schema.sql:388),
   visibles par le LLM (prompts système, descriptions d'outils, raisons
   terminales, causes d'annulation, erreurs quota) sont en anglais. Les 9
   restantes : noms de langue (zh/ja) et strings de test multibyte
-  intentionnelles. Build OK, `go test ./agent/ ./db/` OK.
+  intentionnelles. Build OK.
+ - **Suivi cross-fichiers `db/` (28 déc, `36da4e9`)** : les erreurs de
+   `finding_traffic.go`, `finding_chains.go`, `finding_verify.go` remontent
+   au modèle via `actool.Errorf` — anglicisées aussi (0 Han restant).
+ - **Bug de test corrigé (28 déc, `8998402`)** : `TestBudgetReportROI`
+   attendait 600 tokens alors que le test insère 650 (300+250 in, 50+50 out) ;
+   le ledger est correct, le test était faux depuis #44. ROI recadré à 1.538.
+ - Tests `./agent/ ./db/` : 0 régression. Échecs restants = liste baseline
+   préexistante (vérifiés au commit pré-traduction) + pollution PG récurrente
+   (`t-pool-*`, `llm_usage` orphelins) → nettoyer la base avant de conclure.
 **Reste à faire :**
 - Angliciser les prompts restants côté serveur (`server/server.go` ~312 lignes
   Han, `server/errmsg_catalog.go` ~212) — scope séparé, non démarré
