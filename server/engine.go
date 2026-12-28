@@ -672,7 +672,6 @@ func (e *Engine) KillWork(intentID int64) error {
 		// goes back to the agent via actool.Errorf(err.Error()) — that is model input. Kept
 		// in English for the same reason as SteerWork.
 		return fmt.Errorf("intent %d has no running work (it may have finished or not been claimed yet)", intentID)
-		return fmt.Errorf("intent %d has no running work (it may have finished or not been claimed yet)", intentID)
 	}
 	run.cancel(agent.AbortKilledByPlanner)
 	return nil
