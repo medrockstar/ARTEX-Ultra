@@ -1819,9 +1819,10 @@ func (s *Server) updateTaskLLMProfiles(w http.ResponseWriter, r *http.Request) {
 }
 
 var (
-	reURL    = regexp.MustCompile(`https?://[^\s'"]+`)
-	reIPPort = regexp.MustCompile(`\b((?:\d{1,3}\.){3}\d{1,3})(?::(\d{1,5}))?`)
-	reDomain = regexp.MustCompile(`\b((?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,})(?::(\d{1,5}))?`)
+	reURL           = regexp.MustCompile(`https?://[^\s'"]+`)
+	reIPPort        = regexp.MustCompile(`\b((?:\d{1,3}\.){3}\d{1,3})(?::(\d{1,5}))?`)
+	reDomain        = regexp.MustCompile(`\b((?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,})(?::(\d{1,5}))?`)
+	reTrailingPunct = regexp.MustCompile(`[.,;:!?)\]}>»"']+$`)
 )
 
 // parseTarget extracts a target (scheme, host, port) from free text, supporting
@@ -1829,6 +1830,9 @@ var (
 func parseTarget(text string) (scheme, host string, port int, ok bool) {
 	text = strings.TrimSpace(text)
 	if m := reURL.FindString(text); m != "" {
+		// The URL regex stops at whitespace but swallows trailing punctuation
+		// ("http://host:3000,") which makes url.Parse fail on the port. Trim it.
+		m = reTrailingPunct.ReplaceAllString(m, "")
 		if u, err := url.Parse(m); err == nil && u.Hostname() != "" {
 			scheme = strings.ToLower(u.Scheme)
 			host = strings.ToLower(u.Hostname())
