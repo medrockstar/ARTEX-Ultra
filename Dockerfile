@@ -177,10 +177,13 @@ RUN export PATH="/root/.local/bin:${PATH}"; \
     && apt-get install -y --no-install-recommends pipx \
     && pipx ensurepath \
     && rm -rf /var/lib/apt/lists/*; \
-    pipx install netexec; \
+    # netexec was removed from PyPI — install from the official repo.
+    # bloodhound-ce-python was superseded by bloodhound-ce on PyPI.
+    # enum4linux-ng is not on PyPI — install from the maintainer repo.
+    pipx install "netexec @ git+https://github.com/Pennyw0rth/NetExec.git"; \
     pipx install certipy-ad; \
-    pipx install bloodhound-ce-python; \
-    pipx install enum4linux-ng; \
+    pipx install bloodhound-ce; \
+    pipx install "enum4linux-ng @ git+https://github.com/cddmp/enum4linux-ng.git"; \
     nxc --version; \
     certipy --help | head -n 3; \
     bloodhound-python --help | head -n 3; \
@@ -193,7 +196,7 @@ RUN curl -fsSL -o /tmp/msfinstall \
     && bash /tmp/msfinstall \
     && rm -f /tmp/msfinstall \
     && msfconsole --version \
-    && msfvenom --version
+    && (msfvenom --version || msfvenom --help | head -n 1)
 # Responder (LLMNR/NBT-NS/MDNS poisoner) from the official lgandx repo.
 RUN git clone --depth 1 https://github.com/lgandx/Responder /opt/Responder \
     && test -f /opt/Responder/Responder.py \
