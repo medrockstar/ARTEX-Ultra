@@ -117,8 +117,8 @@ func TestBudgetReportROI(t *testing.T) {
 	if err != nil {
 		t.Fatalf("state: %v", err)
 	}
-	if snap.TokensUsed != 600 {
-		t.Fatalf("tokens used: got %d, want 600", snap.TokensUsed)
+	if snap.TokensUsed != 650 {
+		t.Fatalf("tokens used: got %d, want 650", snap.TokensUsed)
 	}
 	if snap.Findings != 2 || snap.VerifiedFnd != 1 {
 		t.Fatalf("findings: got %d/%d, want 2/1", snap.VerifiedFnd, snap.Findings)
@@ -133,20 +133,20 @@ FROM budget_report WHERE task_id=$1 ORDER BY id DESC LIMIT 1`, task.ID).
 		Scan(&used, &findings, &verified, &overrun); err != nil {
 		t.Fatalf("read report: %v", err)
 	}
-	if used != 600 || findings != 2 || verified != 1 || !overrun {
+	if used != 650 || findings != 2 || verified != 1 || !overrun {
 		t.Fatalf("report row: used=%d findings=%d verified=%d overrun=%v", used, findings, verified, overrun)
 	}
-	// ROI = 1 verified finding per 600 tokens = 1.667/1k tokens (formula lives in
-	// agent/budget.go; verify the shape here: 1*1000/600 ≈ 1.667).
-	if got := float64(1) * 1000 / 600; got < 1.666 || got > 1.668 {
-		t.Fatalf("roi shape: got %v, want ~1.667", got)
+	// ROI = 1 verified finding per 650 tokens = 1.538/1k tokens (formula lives
+	// in agent/budget.go; verify the shape here: 1*1000/650 ≈ 1.538).
+	if got := float64(1) * 1000 / 650; got < 1.537 || got > 1.539 {
+		t.Fatalf("roi shape: got %v, want ~1.538", got)
 	}
 	var rollup int
 	if err := d.QueryRow(`SELECT tokens_used FROM tasks WHERE id=$1`, task.ID).Scan(&rollup); err != nil {
 		t.Fatal(err)
 	}
-	if rollup != 600 {
-		t.Fatalf("tasks.tokens_used rollup: got %d, want 600", rollup)
+	if rollup != 650 {
+		t.Fatalf("tasks.tokens_used rollup: got %d, want 650", rollup)
 	}
 }
 
