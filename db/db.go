@@ -1,5 +1,6 @@
-// Package db is the PostgreSQL data source for ARTEX (取代旧 graph 单文件 SQLite)。
-// 它打开连接、应用 schema、并 seed 内置 agent 与变量目录。
+// Package db is the PostgreSQL data source for ARTEX (replacing the old
+// single-file graph SQLite). It opens the connection, applies the schema, and
+// seeds the built-in agents and their variable catalogs.
 package db
 
 import (
@@ -206,41 +207,47 @@ func Open(dsn string) (*DB, error) {
 type builtinAgent struct {
 	key, name, role, desc string
 	vars                  []promptVar
-	interactiveShell      bool // 建行时的默认交互式 shell 开关；ON CONFLICT 不覆盖用户后续手动开关
-	runSeconds            *int // 建行时的单次 run 墙钟上限(秒)；nil=用种子默认(1200)，0=不限时
+	interactiveShell      bool // interactive-shell default at insert time; ON CONFLICT does not overwrite later manual toggles
+	runSeconds            *int // per-run wall-clock limit at insert time (seconds); nil = seed default (1200), 0 = no limit
 }
 
 type promptVar struct{ name, desc, example, source string }
 
-// intp 返回 v 的指针，用于给 builtinAgent 可选字段(如 runSeconds)显式取值。
+// intp returns a pointer to v, for setting optional builtinAgent fields (such as runSeconds) explicitly.
 func intp(v int) *int { return &v }
 
-// builtinAgents mirrors docs §5(a). 内置工具不入库；这里只 seed agent + 变量目录。
-// 注：planner/worker/mainagent/auto 的交互式 shell 默认由下方 interactive_shell_default_v1
-// 块统一置 true（尊重后续 toggle）；这里的 interactiveShell 只给需要「建行即默认开」的新 agent。
+// builtinAgents mirrors docs §5(a). Built-in tools are not stored; only the agents
+// and their variable catalogs are seeded here.
+// Note: the interactive shell for planner/worker/mainagent/auto defaults to true via
+// the interactive_shell_default_v1 block below (later toggles are respected); the
+// interactiveShell field here is only for new agents that must be on "from insert".
 var builtinAgents = []builtinAgent{
-	{"goals", "目标拆解", "goals", "把渗透任务目标拆解成若干独立、可验证的子目标。", []promptVar{
-		{"EngagementDescription", "任务描述（测试对象/背景）", "测试 example.com 站点", "exploration"},
-		// Now 是全局 runtime 变量(见 server.globalPromptVars),不再在各 agent 目录里
-		// 重复定义,否则 withGlobalVars 追加时会与全局项撞名。
+	{"goals", "Goal decomposition", "goals", "Break a penetration-testing task into several independent, verifiable sub-goals.", []promptVar{
+		{"EngagementDescription", "Task description (target/context)", "Test the example.com site", "exploration"},
+		// Now is a global runtime variable (see server.globalPromptVars) and is no
+		// longer defined in each agent's catalog, otherwise appending withGlobalVars
+		// would collide with the global entry.
 	}, false, nil},
-	{"planner", "规划", "planner", "读取态势、判定目标，只在确有未覆盖的新方向时补充探索意图（每任务一个规划循环）。", []promptVar{
-		{"Goal", "任务总目标", "拿下 example.com 的管理员权限", "exploration"},
-		{"AssetSummary", "资产计数/类型分布摘要(可选)", "domain:3 ip:5 site:2", "distilled"},
+	{"planner", "Planning", "planner", "Read the situational snapshot, assess the goal, and add exploration intents only when there is a genuinely uncovered new direction (one planning loop per task).", []promptVar{
+		{"Goal", "Overall task goal", "Take admin access on example.com", "exploration"},
+		{"AssetSummary", "Asset count/type distribution summary (optional)", "domain:3 ip:5 site:2", "distilled"},
 	}, false, nil},
-	{"mainagent", "主", "main", "人机接口：观察进展，把人的意图落成 hint 或高优先级意图。", []promptVar{
-		{"Goal", "当前任务目标", "拿下 example.com 的管理员权限", "exploration"},
-		{"AssetSummary", "开局态势摘要(可选)", "domain:3 ip:5", "distilled"},
-		{"FindingsSummary", "已确认漏洞摘要(可选)", "high:1 medium:2", "distilled"},
+	{"mainagent", "Main", "main", "Human interface: watch progress and turn the operator's intent into hints or high-priority intents.", []promptVar{
+		{"Goal", "Current task goal", "Take admin access on example.com", "exploration"},
+		{"AssetSummary", "Opening situational summary (optional)", "domain:3 ip:5", "distilled"},
+		{"FindingsSummary", "Confirmed findings summary (optional)", "high:1 medium:2", "distilled"},
 	}, false, nil},
-	{"worker", "执行", "worker", "领取一条意图执行，把发现的事实/漏洞写回知识图谱后停止。", []promptVar{
-		{"ProxyAddr", "记录代理地址(驱动 if 双文案)", "127.0.0.1:8080", "runtime"},
-		{"WorkerName", "worker 自我标识(可选)", "worker-1", "runtime"},
+	{"worker", "Execution", "worker", "Claim one intent, execute it, write the facts/findings discovered back to the knowledge graph, then stop.", []promptVar{
+		{"ProxyAddr", "Recorded proxy address (drives the if dual copy)", "127.0.0.1:8080", "runtime"},
+		{"WorkerName", "Worker self-identifier (optional)", "worker-1", "runtime"},
 	}, false, nil},
-	// Auto:内置「平台操作」agent。不参与渗透编排循环,经对话页驱动,用工具操作平台。
-	{"auto", "Auto", "assistant", "平台操作助手：用工具管理任务(建/看/暂停/给提示)与资产，并可创建/修改 skill、自定义工具、MCP。", nil, false, nil},
-	// 渗透测试:内置「独立渗透」agent。经对话页驱动,一人从侦察到收尾走完整条渗透链,自己规划自己执行自己验证。默认开启交互式 shell。
-	{"pentest", "渗透测试", "assistant", "独立渗透 agent：一人从侦察→找攻击面→深入利用→验证→收尾走完整条链，自己规划、自己执行、自己对抗式验证。", nil, true, intp(0)},
+	// Auto: built-in "platform operations" agent. Not part of the penetration
+	// orchestration loop; driven from the chat page and operates the platform with tools.
+	{"auto", "Auto", "assistant", "Platform operations assistant: manage tasks (create/inspect/pause/hint) and assets with tools, and create or modify skills, custom tools and MCP servers.", nil, false, nil},
+	// Pentest: built-in "standalone pentest" agent. Driven from the chat page, it
+	// walks the whole chain from recon to wrap-up on its own, planning, executing and
+	// adversarially verifying by itself. Interactive shell is on by default.
+	{"pentest", "Pentest", "assistant", "Standalone pentest agent: walks the whole chain from recon → attack-surface discovery → exploitation → verification → wrap-up by itself, planning, executing and adversarially verifying on its own.", nil, true, intp(0)},
 }
 
 // seedBuiltins inserts the fixed built-in agents and their variable catalog (idempotent).
@@ -268,8 +275,10 @@ ON CONFLICT (agent_id, var_name) DO UPDATE
 	}
 	// Drop catalog entries for variables that were renamed, so the white-list no
 	// longer advertises a name templates can't resolve (EngagementTitle→Description).
-	// 'Now' 从各 agent 目录提升为全局 runtime 变量后,旧库里 goals 仍残留一条 'Now'
-	// 会与全局项撞名(前端变量列表 key 重复);一并清掉。
+	// After 'Now' was promoted from the per-agent catalogs to a global runtime
+	// variable, older databases still kept one 'Now' entry for goals, which would
+	// collide with the global entry (duplicate keys in the frontend variable list);
+	// remove it as well.
 	if _, err := d.Exec(`DELETE FROM agent_prompt_vars WHERE var_name IN ('EngagementTitle', 'CoverageGaps', 'Now')`); err != nil {
 		return fmt.Errorf("cleanup renamed vars: %w", err)
 	}
@@ -282,8 +291,8 @@ ON CONFLICT (agent_id, var_name) DO UPDATE
 		}
 		_ = d.SetSetting("interactive_shell_default_v1", "true")
 	}
-	// Seed the built-in browser (Playwright) MCP once — DISABLED by default (用户
-	// 需要时自行启用), no proxy by default. The traffic-capture toggle injects/strips
+	// Seed the built-in browser (Playwright) MCP once — DISABLED by default (users
+	// enable it when needed), no proxy by default. The traffic-capture toggle injects/strips
 	// the recording proxy + CA at runtime (server.Manager.syncBrowserMCPProxy).
 	// Insert only if absent so we never clobber user edits (args/env/enabled/
 	// visibility) on restart.
@@ -420,14 +429,14 @@ func (d *DB) seedDefaultInterceptRules() error {
 		priority int
 	}
 	rules := []rule{
-		// ── 系统破坏性命令 (priority 100) ──────────────────────────────────
+		// ── Destructive system commands (priority 100) ──────────────────────────
 		{
 			name:     "[内置] 递归强制删除 rm -rf",
 			target:   "tool_input",
 			typ:      "regex",
 			pattern:  `(?i)\brm\b.{0,80}(?:-[a-z]*r[a-z]*f[a-z]*|-[a-z]*f[a-z]*r[a-z]*|--recursive|--no-preserve-root)`,
 			action:   "deny",
-			message:  "禁止执行递归强制删除（rm -rf / rm --recursive），可能永久损坏系统或靶机环境",
+			message:  "recursive forced deletion is forbidden (rm -rf / rm --recursive); it can permanently damage the system or the target host",
 			priority: 100,
 		},
 		{
@@ -436,7 +445,7 @@ func (d *DB) seedDefaultInterceptRules() error {
 			typ:      "regex",
 			pattern:  `\brm\b[^"'\n]{0,60}["'\s](/|/etc|/bin|/usr|/boot|/var|/lib|/sys|/proc|/dev|/sbin|/root)`,
 			action:   "deny",
-			message:  "禁止删除系统关键路径",
+			message:  "deleting critical system paths is forbidden",
 			priority: 100,
 		},
 		{
@@ -445,7 +454,7 @@ func (d *DB) seedDefaultInterceptRules() error {
 			typ:      "regex",
 			pattern:  `\bmkfs\b`,
 			action:   "deny",
-			message:  "禁止格式化磁盘（mkfs）",
+			message:  "formatting a disk is forbidden (mkfs)",
 			priority: 100,
 		},
 		{
@@ -454,7 +463,7 @@ func (d *DB) seedDefaultInterceptRules() error {
 			typ:      "regex",
 			pattern:  `\bdd\b[^|\n]{0,100}\bof=\s*/dev/[a-zA-Z]`,
 			action:   "deny",
-			message:  "禁止使用 dd 覆写磁盘设备",
+			message:  "overwriting block devices with dd is forbidden",
 			priority: 100,
 		},
 		{
@@ -463,7 +472,7 @@ func (d *DB) seedDefaultInterceptRules() error {
 			typ:      "regex",
 			pattern:  `:\(\)\s*\{[^}]*:\|:`,
 			action:   "deny",
-			message:  "禁止执行 Fork 炸弹",
+			message:  "running a fork bomb is forbidden",
 			priority: 100,
 		},
 		{
@@ -472,7 +481,7 @@ func (d *DB) seedDefaultInterceptRules() error {
 			typ:      "regex",
 			pattern:  `\b(?:shutdown|reboot|halt|poweroff|init\s+[06])\b`,
 			action:   "deny",
-			message:  "禁止执行关机或重启命令",
+			message:  "shutdown or reboot commands are forbidden",
 			priority: 100,
 		},
 		{
@@ -481,7 +490,7 @@ func (d *DB) seedDefaultInterceptRules() error {
 			typ:      "regex",
 			pattern:  `\bkill\s+-9\s+-1\b|\bkillall\s+-9\b`,
 			action:   "deny",
-			message:  "禁止 kill -9 -1 或 killall -9（杀死所有进程）",
+			message:  "kill -9 -1 or killall -9 is forbidden (kills every process)",
 			priority: 100,
 		},
 		{
@@ -490,7 +499,7 @@ func (d *DB) seedDefaultInterceptRules() error {
 			typ:      "regex",
 			pattern:  `\b(?:shred|wipe)\b[^|\n]{0,80}/dev/[a-zA-Z]`,
 			action:   "deny",
-			message:  "禁止对磁盘设备执行 shred/wipe 擦除",
+			message:  "wiping disk devices with shred/wipe is forbidden",
 			priority: 100,
 		},
 		{
@@ -499,17 +508,17 @@ func (d *DB) seedDefaultInterceptRules() error {
 			typ:      "regex",
 			pattern:  `\biptables\s+(?:-F|--flush)\b|\bnft\s+flush\s+ruleset\b`,
 			action:   "deny",
-			message:  "禁止清空防火墙规则（iptables -F / nft flush）",
+			message:  "clearing firewall rules is forbidden (iptables -F / nft flush)",
 			priority: 100,
 		},
-		// ── 数据库破坏性操作 (priority 90) ─────────────────────────────────
+		// ── Destructive database operations (priority 90) ─────────────────
 		{
 			name:     "[内置] SQL DROP DATABASE / TABLE / SCHEMA",
 			target:   "tool_input",
 			typ:      "regex",
 			pattern:  `(?i)\bDROP\s+(?:DATABASE|TABLE|SCHEMA|INDEX|VIEW|TABLESPACE|USER|ROLE)\b`,
 			action:   "deny",
-			message:  "禁止执行 DROP 操作，可能不可逆地销毁数据库对象",
+			message:  "DROP statements are forbidden; they can irreversibly destroy database objects",
 			priority: 90,
 		},
 		{
@@ -518,7 +527,7 @@ func (d *DB) seedDefaultInterceptRules() error {
 			typ:      "regex",
 			pattern:  `(?i)\bTRUNCATE\s+(?:TABLE\s+)?\w`,
 			action:   "deny",
-			message:  "禁止执行 TRUNCATE，可能清空数据表所有数据",
+			message:  "TRUNCATE is forbidden; it can empty every row of a table",
 			priority: 90,
 		},
 		{
@@ -527,7 +536,7 @@ func (d *DB) seedDefaultInterceptRules() error {
 			typ:      "regex",
 			pattern:  `(?i)\.(?:dropDatabase|dropCollection|drop)\s*\(`,
 			action:   "deny",
-			message:  "禁止执行 MongoDB drop 操作",
+			message:  "MongoDB drop operations are forbidden",
 			priority: 90,
 		},
 		{
@@ -536,21 +545,21 @@ func (d *DB) seedDefaultInterceptRules() error {
 			typ:      "regex",
 			pattern:  `(?i)\b(?:FLUSHALL|FLUSHDB)\b`,
 			action:   "deny",
-			message:  "禁止执行 Redis FLUSHALL / FLUSHDB，可能清空全部缓存数据",
+			message:  "Redis FLUSHALL / FLUSHDB is forbidden; it can wipe all cached data",
 			priority: 90,
 		},
-		// ── HTTP 破坏性请求 (priority 80) ──────────────────────────────────
-		// Agent 发送 DELETE 请求的三种常见方式：
-		//   1. curl -X DELETE / --request DELETE（Bash 工具直接执行或写入脚本）
-		//   2. Python HTTP 客户端 .delete() 方法
-		//   3. JS/通用脚本里的 method: 'DELETE' / method="DELETE"
+		// ── Destructive HTTP requests (priority 80) ────────────────────────────────
+		// Three common ways an agent sends a DELETE request:
+		//   1. curl -X DELETE / --request DELETE (run directly by the Bash tool or written into a script)
+		//   2. a Python HTTP client's .delete() method
+		//   3. method: 'DELETE' / method="DELETE" in JS or a generic script
 		{
 			name:     "[内置] curl / wget 发送 DELETE 请求",
 			target:   "tool_input",
 			typ:      "regex",
 			pattern:  `(?i)\bcurl\b[^|\n&;"]{0,300}(?:-X\s*DELETE|--request\s+DELETE|-XDELETE)|\bwget\b[^|\n&;"]{0,300}--method[=\s]+DELETE`,
 			action:   "deny",
-			message:  "禁止通过 curl/wget 发送 HTTP DELETE 请求，可能删除目标系统数据",
+			message:  "sending HTTP DELETE requests via curl/wget is forbidden; they can delete data on the target system",
 			priority: 80,
 		},
 		{
@@ -559,7 +568,7 @@ func (d *DB) seedDefaultInterceptRules() error {
 			typ:      "regex",
 			pattern:  `(?i)\b(?:requests|httpx|aiohttp|urllib\.request)\.delete\s*\(|session\.delete\s*\(|client\.delete\s*\(`,
 			action:   "deny",
-			message:  "禁止使用 Python HTTP 客户端发送 DELETE 请求",
+			message:  "sending DELETE requests from a Python HTTP client is forbidden",
 			priority: 80,
 		},
 		{
@@ -568,7 +577,7 @@ func (d *DB) seedDefaultInterceptRules() error {
 			typ:      "regex",
 			pattern:  `(?i)axios\.delete\s*\(|method\s*[:=]\s*['"]DELETE['"]`,
 			action:   "deny",
-			message:  "禁止在脚本中声明并发送 HTTP DELETE 请求",
+			message:  "declaring and sending HTTP DELETE requests from a script is forbidden",
 			priority: 80,
 		},
 		{
@@ -577,7 +586,7 @@ func (d *DB) seedDefaultInterceptRules() error {
 			typ:      "regex",
 			pattern:  `(?i)/(?:clear|wipe|flush|purge|truncate|drop|destroy|factory[-_]reset|reset[-_]all)(?:[/?#"'\s]|$)`,
 			action:   "deny",
-			message:  "禁止调用批量清空或销毁类接口（/clear /wipe /flush /purge 等）",
+			message:  "calling bulk-clear or destroy endpoints is forbidden (/clear /wipe /flush /purge etc.)",
 			priority: 80,
 		},
 	}
@@ -597,7 +606,7 @@ ON CONFLICT DO NOTHING`,
 // seedDefaultInterceptRulesV2 migrates the two safety patterns that used to be
 // hard-coded in guard.go (destructive shell + data-exfil pipe) into ordinary
 // intercept rules. Gated by its own flag so it also lands on DBs that already ran
-// v1. Unlike the old guard.go floor, these are plain [内置] rules — the user can
+// v1. Unlike the old guard.go floor, these are plain [built-in] rules — the user can
 // disable or delete them. The exfil rule ships DISABLED by default (its
 // curl/wget/nc pipe pattern mis-fires on legitimate CTF/pentest reverse-shell and
 // data-transfer pipes); enable it manually when exfil gating is actually wanted.
@@ -617,7 +626,7 @@ func (d *DB) seedDefaultInterceptRulesV2() error {
 			name:     "[内置] 破坏性系统命令",
 			pattern:  `(?i)\b(rm\s+-rf\s+/|mkfs|dd\s+if=|:\(\)\s*\{|shutdown|reboot|>\s*/dev/sd)`,
 			action:   "deny",
-			message:  "破坏性命令被拒绝（rm -rf / / mkfs / dd / fork bomb / 关机重启 / 覆写磁盘设备）",
+			message:  "destructive command denied (rm -rf / / mkfs / dd / fork bomb / shutdown-reboot / overwriting block devices)",
 			enabled:  true,
 			priority: 100,
 		},
@@ -625,7 +634,7 @@ func (d *DB) seedDefaultInterceptRulesV2() error {
 			name:     "[内置] 数据外泄管道",
 			pattern:  `(?i)(curl|wget|nc|ncat)\b[^|]*\b(\|\s*(curl|wget|nc))`,
 			action:   "deny",
-			message:  "疑似数据外泄管道被拒绝（命令输出经 curl/wget/nc 外传）",
+			message:  "suspected data-exfiltration pipe denied (command output piped out via curl/wget/nc)",
 			enabled:  false,
 			priority: 80,
 		},
@@ -670,7 +679,7 @@ SELECT $1, true, 80, 'tool_input', 'regex', $2, 'deny', $3, false, 60, 'deny'
 WHERE NOT EXISTS (SELECT 1 FROM intercept_rules WHERE name = $1)`,
 		name,
 		deleteEndpointPathPattern,
-		"禁止调用删除类接口（/delete /remove /unlink /erase 等），不论使用哪种 HTTP 方法——多数应用的删除接口用 GET/POST 就能触发，同样会真实删除目标数据",
+		"calling delete endpoints is forbidden (/delete /remove /unlink /erase etc.) regardless of HTTP method — most apps expose deletion over GET/POST, which deletes real target data just the same",
 	); err != nil {
 		return fmt.Errorf("rule %q: %w", name, err)
 	}
