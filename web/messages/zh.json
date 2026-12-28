@@ -182,6 +182,7 @@
       "llm": "LLM",
       "llm-records": "LLM 录制",
       "logs": "日志",
+      "roadmap": "路线图",
       "mcp": "MCP",
       "notify": "通知推送",
       "settings": "系统配置",
@@ -195,6 +196,16 @@
       "threat-intel": "情报中心",
       "users": "用户与角色"
     }
+  },
+  "roadmap": {
+    "title": "路线图",
+    "subtitle": "从仓库文档中实时读取开发待办与进度。",
+    "subtitleUpdated": "来自仓库文档。最后修改：{when}",
+    "refresh": "刷新",
+    "loading": "加载中…",
+    "missingTitle": "此部署没有路线图文档",
+    "missingHint": "路线图文档（ROADMAP-BACKLOG.md）未包含在镜像中，暂无可显示内容。",
+    "error": "无法加载路线图。"
   },
   "usersPage": {
     "title": "用户与角色",

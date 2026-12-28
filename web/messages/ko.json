@@ -182,6 +182,7 @@
       "llm": "LLM",
       "llm-records": "LLM 기록",
       "logs": "로그",
+      "roadmap": "로드맵",
       "mcp": "MCP",
       "notify": "알림 발송",
       "settings": "시스템 설정",
@@ -195,6 +196,16 @@
       "threat-intel": "보안 정보",
       "users": "사용자 및 역할"
     }
+  },
+  "roadmap": {
+    "title": "로드맵",
+    "subtitle": "개발 백로그와 진행 상황을 저장소 문서에서 실시간으로 읽어옵니다.",
+    "subtitleUpdated": "저장소 문서에서 읽어옵니다. 마지막 수정: {when}",
+    "refresh": "새로고침",
+    "loading": "불러오는 중…",
+    "missingTitle": "이 배포에는 로드맵 문서가 없습니다",
+    "missingHint": "로드맵 문서(ROADMAP-BACKLOG.md)가 이미지에 포함되지 않아 표시할 내용이 없습니다.",
+    "error": "로드맵을 불러오지 못했습니다."
   },
   "usersPage": {
     "title": "사용자 및 역할",

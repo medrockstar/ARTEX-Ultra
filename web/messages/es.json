@@ -182,6 +182,7 @@
       "llm": "LLM",
       "llm-records": "Registros LLM",
       "logs": "Logs",
+      "roadmap": "Hoja de ruta",
       "mcp": "MCP",
       "notify": "Notificaciones",
       "settings": "Configuración del sistema",
@@ -195,6 +196,16 @@
       "threat-intel": "Inteligencia",
       "users": "Usuarios y roles"
     }
+  },
+  "roadmap": {
+    "title": "Hoja de ruta",
+    "subtitle": "Lee la lista de tareas y el avance en vivo desde el documento del repositorio.",
+    "subtitleUpdated": "Leído del documento del repositorio. Última modificación: {when}",
+    "refresh": "Actualizar",
+    "loading": "Cargando…",
+    "missingTitle": "Esta implementación no tiene documento de hoja de ruta",
+    "missingHint": "El documento de hoja de ruta (ROADMAP-BACKLOG.md) no está incluido en esta imagen, así que no hay nada que mostrar.",
+    "error": "No se pudo cargar la hoja de ruta."
   },
   "usersPage": {
     "title": "Usuarios y roles",

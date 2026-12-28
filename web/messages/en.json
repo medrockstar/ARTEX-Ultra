@@ -182,6 +182,7 @@
       "llm": "LLM",
       "llm-records": "LLM records",
       "logs": "Logs",
+      "roadmap": "Roadmap",
       "mcp": "MCP",
       "notify": "Notifications",
       "settings": "System settings",
@@ -195,6 +196,16 @@
       "threat-intel": "Threat intel",
       "users": "Users & roles"
     }
+  },
+  "roadmap": {
+    "title": "Roadmap",
+    "subtitle": "Reads the development backlog and progress live from the repository document.",
+    "subtitleUpdated": "Read from the repository document. Last modified: {when}",
+    "refresh": "Refresh",
+    "loading": "Loading…",
+    "missingTitle": "This deployment has no roadmap document",
+    "missingHint": "The roadmap document (ROADMAP-BACKLOG.md) is not bundled in this image, so there is nothing to show.",
+    "error": "Could not load the roadmap."
   },
   "usersPage": {
     "title": "Users & roles",
