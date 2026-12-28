@@ -286,9 +286,26 @@ Audit fait du mécanisme existant : `llm_profiles` en DB (db/schema.sql:388),
  - Tests `./agent/ ./db/` : 0 régression. Échecs restants = liste baseline
    préexistante (vérifiés au commit pré-traduction) + pollution PG récurrente
    (`t-pool-*`, `llm_usage` orphelins) → nettoyer la base avant de conclure.
+ - **`server/` + `traffic/` anglicisés (28 déc, `ae75f0d`+`4d2e311`+`eb3caae`)
+   + marqueurs quota revendors (`3c1321f`)** : `traffic/traffic.go` (59→0
+   Han), `server/platform_tools.go`, `server/customtool.go`,
+   `server/finding_workflow.go`, `server/finding_retests.go` — descriptions
+   d'outils, params, erreurs agent, seed agent en anglais. Les constantes
+   `writeErr` user-facing (`errFindingRetest*`) restent en coréen (frontière
+   F3b). Notable : `legacyTrafficSearchDescription` devient une const de
+   paquet gardant le **texte chinois d'origine** (clé du WHERE d'upgrade),
+   seuls les NOUVEAUX textes sont anglais ; le test de migration se re-seed
+   l'état pré-migration + reset du flag v3 → idempotent sur base partagée.
+   `agent/provider.go` : les marqueurs quota chinois natifs revendeurs
+   (`账户余额不足`, `余额不足`, `额度不足`, `欠费`) sont ré-ajoutés au
+   classifieur (matchés, jamais affichés). `go test ./server/` vert sur base
+   propre (22s) ; `./traffic/` ok.
 **Reste à faire :**
-- Angliciser les prompts restants côté serveur (`server/server.go` ~312 lignes
-  Han, `server/errmsg_catalog.go` ~212) — scope séparé, non démarré
+- Angliciser les prompts restants côté serveur (`server/orchestration.go`
+  ~158 Han, `server/notifier.go` ~132, `server/engine.go` ~105,
+  `server/task_llm.go` ~54 ; `server/errmsg_catalog.go` ~212 à auditer —
+  probablement user-facing coréen, à NE PAS traduire)
+- `intercept/prompt.go` (~85 Han, `review_context_test` attend l'anglais)
 - Profils de prompts par RÔLE (recon/exploit/verify/report) si besoin affiné
   au-delà des blocs de phase actuels
 - Garder la couche LLM interchangeable (gateway presets déjà là) ✅
