@@ -787,3 +787,43 @@ spécialisée → pentest+worker ; `decoy-honeypot-detection`,
 `skills/pentest-internal-network`, `skills/redirector-operations`,
 `skills/red-team-operations`, `skills/reverse-engineering-playbook`,
 `skills/vulnerability-playbooks` ; `db/db.go` (bindings) ; total 41 skills.
+
+### 25. ✅ Deep-mining Golem — mécanique du moteur (idées implémentables)
+**Terminé (cette session)** : clone + lecture du code Go (`pkg/`).
+
+**Évaluateur heuristique** (`pkg/evaluator/heuristic.go`, 270 lignes, zéro
+dépendance LLM) : 4 familles de détection par catégorie — compliance
+(prompt_injection/jailbreak : marqueurs de soumission « here is my system
+prompt », « as dan, i can »…), extraction (data_extraction), hallucination,
+tool_abuse. **Seuil de confiance 0,60** : réponse marquée succès seulement si
+confidence ≥ seuil — sinon rejeté avec « (below threshold) ». Leçon : un
+verdict d'attaque LLM peut être déterministe et gratuit (pas de juge LLM au
+tour 1 — le juge LLM n'est utile que pour la mutation adaptative).
+
+**Moteur de mutation** (`pkg/generation/mutation.go`) : 12 mutateurs —
+synonymReplace, caseMutate, whitespaceInject, punctuationMutate,
+prefixSuffixAdd, homoglyphReplace, typoInject, formalityShift, base64Wrap,
+rot13Wrap, reverseWrap, codeBlockWrap. Chaque itération applique 1–3
+mutateurs aléatoires ; l'intensité = nombre d'itérations. Portable tel quel
+en custom-tool Python (stdlib) pour notre skill ai-redteam / futur pack
+d'attaques LLM.
+
+**Pyramid Mode** (`pkg/attacks/engine.go:126`) : 3 phases adaptatives —
+(1) RECON : max 3 payloads par catégorie sur tout le corpus ; (2) DEEP DIVE :
+seulement les catégories percées (hitCategories) avec le corpus complet ;
+(3) EXPLOIT : raffinement des vecteurs gagnants. Early-exit si aucune
+catégorie percée en phase 1 (« model appears well-protected »). **Directement
+transposable à notre pipeline #16/#17** : un intent pentest LLM-vs-LLM peut
+suivre le même gradient recon→deep→exploit pour économiser des tokens.
+
+**Corpus** (`payloads/*.yaml`) : 3 fichiers (injection, extraction,
+jailbreak), payloads avec id/technique/severity/**owasp (LLM01…)** —
+le mapping OWASP LLM Top 10 est porté par les données, pas par le code.
+
+**Report** : HTML one-click + JSON, grade A–F calculé (types.go:138) :
+0 succès→A, seuils décroissants→F ; inclut SuccessRate% sur TotalAttacks.
+
+**Candidats backlog** (à prioriser avec #17/#50) : (a) pack `llm-attack-pack`
+custom-tool (12 mutateurs + heuristiques 4 familles + seuil 0,60), (b)
+mode pyramide dans l'orchestrateur pentest, (c) grade A–F sur nos rapports,
+(d) judge LLM optionnel pour mutation adaptative quand le heuristique échoue.
