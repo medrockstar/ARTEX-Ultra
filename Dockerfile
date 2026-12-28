@@ -57,7 +57,7 @@ RUN printf 'Types: deb\nURIs: http://deb.debian.org/debian\nSuites: bookworm boo
       socat tcpdump strace lsof procps file less \
       sqlmap gobuster dirb nikto whatweb wafw00f \
       hydra john hashcat \
-      smbclient proxychains4 seclists \
+      smbclient proxychains4 \
     && rm -rf /var/lib/apt/lists/*
 # NodeSource 20.x (needed by Playwright)
 RUN curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
