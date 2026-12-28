@@ -97,6 +97,7 @@ import {
   FieldLegend,
   FieldSet,
 } from "@/components/ui/field";
+import { HelpTip } from "@/components/help-tip";
 import { Input } from "@/components/ui/input";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { Label } from "@/components/ui/label";
@@ -3379,12 +3380,18 @@ function CreateTaskSheet({
               <FieldDescription>{t("create.companyHint")}</FieldDescription>
             </Field>
             <Field>
-              <FieldLabel htmlFor="task-intercept-rules">{t("create.interceptLabel")}</FieldLabel>
+              <FieldLabel htmlFor="task-intercept-rules" className="flex items-center gap-1.5">
+                {t("create.interceptLabel")}
+                <HelpTip term="scope" />
+              </FieldLabel>
               <AssetInterceptRulesEditor value={interceptRules} onChange={setInterceptRules} />
               <FieldDescription>{t("create.interceptHint")}</FieldDescription>
             </Field>
             <Field>
-              <FieldLabel htmlFor="llm-profiles">{t("create.llmLabel")}</FieldLabel>
+              <FieldLabel htmlFor="llm-profiles" className="flex items-center gap-1.5">
+                {t("create.llmLabel")}
+                <HelpTip term="llmProfile" />
+              </FieldLabel>
               <TaskLLMProfileChain
                 profiles={profiles}
                 value={llmProfileIDs}
