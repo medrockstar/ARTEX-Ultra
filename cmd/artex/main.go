@@ -62,6 +62,10 @@ func run() int {
 		addr    = flag.String("addr", "127.0.0.1:8787", "HTTP listen address (default accepts local connections only; use :8787 to serve other hosts)")
 		dataDir = flag.String("data", filepath.Join(config.BaseDir(), "data"), "data directory for SQLite stores (default: data/ next to the executable)")
 		proxy   = flag.String("proxy", "127.0.0.1:8788", "traffic recording proxy address (empty to disable)")
+	// roadmapDir points GET /api/system/roadmap at the directory holding
+	// ROADMAP-BACKLOG.md. Empty disables the endpoint (and the UI page shows a
+	// "not bundled" notice).
+	roadmapDir = flag.String("roadmap", "", "directory holding ROADMAP-BACKLOG.md for the roadmap page (empty to disable)")
 	)
 	flag.Parse()
 
@@ -120,6 +124,13 @@ func run() int {
 	}
 	log.Printf("[config] skill directory: %s", skillDir)
 	srv := server.New(ctx, mgr, skillDir, *dataDir, config.BaseDir())
+	if dir := *roadmapDir; dir != "" {
+		if abs, err := filepath.Abs(dir); err == nil {
+			dir = abs
+		}
+		srv.SetRoadmapDir(dir)
+		log.Printf("[config] roadmap document directory: %s", dir)
+	}
 	srv.WarnIfExposed(*addr)
 	go srv.StartIntelScheduler(ctx)
 	httpSrv := &http.Server{
