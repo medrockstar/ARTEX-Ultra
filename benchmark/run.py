@@ -388,7 +388,11 @@ def run_scenario(scenario, args):
               (container, target_url, container_port, host_port))
 
         ready_path = target.get("ready_http", "/")
-        if not wait_ready(target_url + ready_path,
+        # Le ready-check part toujours de l'hôte (127.0.0.1:<port-hôte>) : en
+        # mode --network, target_url est un nom DNS docker, résolvable depuis
+        # le conteneur agent mais pas depuis le runner. C'est l'AGENT qui
+        # utilisera target_url, pas le wait.
+        if not wait_ready("http://127.0.0.1:%d%s" % (host_port, ready_path),
                           int(target.get("ready_timeout_minutes", 5)) * 60, ready_path):
             run_record["error"] = "target_not_ready"
             return run_record
