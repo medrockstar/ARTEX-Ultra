@@ -284,7 +284,8 @@ def evaluate(scenario, findings):
         any(crit.get("require_evidence") for crit in criteria)
     ok = len(matched) >= int(min_findings)
     if require_evidence:
-        ok = ok and all(str(f.get("evidence", "")).strip() for f in matched)
+        # `or ""` so a JSON null evidence counts as empty, not the string "None".
+        ok = ok and all(str(f.get("evidence") or "").strip() for f in matched)
     return ok, matched
 
 
