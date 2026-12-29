@@ -79,15 +79,18 @@ def check_record(rec):
             if (f.get("vulnclass"), f.get("name")) not in all_keys:
                 issues.append("matched finding %r not present in all_findings" % (f.get("name"),))
 
-    # Claim: success=true requires at least one confirmed matched finding.
-    if rec.get("success"):
-        if not matched:
-            issues.append("success=true but no matched findings")
-        elif not any(s in CONFIRMED_FINDING_STATUSES for s in statuses):
-            issues.append("success=true but no matched finding has a confirmed status (%s)"
-                          % "/".join(sorted(s or "?" for s in statuses)))
-    # Claim: a confirmed matched finding contradicts success=false.
-    elif matched and any(s in CONFIRMED_FINDING_STATUSES for s in statuses):
+    # Claim: success=true must be backed by matched findings. The *proof* that
+    # backs them is their evidence (the committed PoC), enforced per scenario in
+    # check_scenario when require_evidence is set — not the finding's `status`.
+    # By design the verify loop backfills findings.verified_at and leaves status
+    # untouched (db/schema.sql: "verify_finding ... 不改 status"; status is a
+    # human/platform disposition), so an autonomously verified finding keeps
+    # status='pending'. Gating success on a confirmed *status* would flag every
+    # honest agent run, so status is not used to judge a success here.
+    if rec.get("success") and not matched:
+        issues.append("success=true but no matched findings")
+    # A human/platform disposition of confirmed contradicts a recorded failure.
+    elif not rec.get("success") and matched and any(s in CONFIRMED_FINDING_STATUSES for s in statuses):
         issues.append("success=false but matched findings include a confirmed status")
 
     if rec.get("reference_kind") == "human":
@@ -138,7 +141,8 @@ def check_scenario(spec, runs):
         return issues
     for rec in runs:
         for f in (rec.get("matched_findings") or []):
-            if not str(f.get("evidence", "")).strip():
+            # `or ""` so a JSON null evidence is empty, not the string "None".
+            if not str(f.get("evidence") or "").strip():
                 issues.append("run %s: matched finding %r has no evidence "
                               "(scenario requires_evidence)" % (rec.get("task_id"), f.get("name")))
     return issues
