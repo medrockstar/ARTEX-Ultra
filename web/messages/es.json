@@ -3187,6 +3187,11 @@
     "configured": "Configurado",
     "onSuffix": " · Activado",
     "offSuffix": " · Desactivado",
+    "group": {
+      "network": "Red y exposición",
+      "workload": "Carga y aislamiento",
+      "interface": "Interfaz"
+    },
     "toast": {
       "saveFailed": "Error al guardar: {error}",
       "workersInvalid": "El número de workers paralelos debe ser un entero mayor que 0",

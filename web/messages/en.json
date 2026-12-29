@@ -3187,6 +3187,11 @@
     "configured": "Configured",
     "onSuffix": " · On",
     "offSuffix": " · Off",
+    "group": {
+      "network": "Network exposure",
+      "workload": "Workload and isolation",
+      "interface": "Interface"
+    },
     "toast": {
       "saveFailed": "Save failed: {error}",
       "workersInvalid": "The parallel worker count must be an integer greater than 0",

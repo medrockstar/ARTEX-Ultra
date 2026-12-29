@@ -3187,6 +3187,11 @@
     "configured": "설정됨",
     "onSuffix": " · 켜짐",
     "offSuffix": " · 꺼짐",
+    "group": {
+      "network": "네트워크와 노출",
+      "workload": "작업 부하와 격리",
+      "interface": "인터페이스"
+    },
     "toast": {
       "saveFailed": "저장 실패: {error}",
       "workersInvalid": "병렬 작업 수는 0보다 큰 정수여야 합니다",

@@ -3187,6 +3187,11 @@
     "configured": "設定済み",
     "onSuffix": " · オン",
     "offSuffix": " · オフ",
+    "group": {
+      "network": "ネットワークと公開",
+      "workload": "負荷と分離",
+      "interface": "インターフェース"
+    },
     "toast": {
       "saveFailed": "保存に失敗しました: {error}",
       "workersInvalid": "並列タスク数は 0 より大きい整数にしてください",

@@ -300,12 +300,14 @@ export default function SystemSettingsPage() {
         <UpdateCard />
 
         <Card className="mb-4 break-inside-avoid md:mb-6">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
+          <CardHeader className="flex-row items-center gap-3 space-y-0 pb-3">
+            <span className="grid size-8 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
               <RadioTowerIcon className="size-4" />
-              {t("trafficCapture.title")}
-            </CardTitle>
-            <CardDescription>{t.rich("trafficCapture.desc", richTags)}</CardDescription>
+            </span>
+            <div className="min-w-0 flex-1">
+              <CardTitle className="text-base">{t("trafficCapture.title")}</CardTitle>
+              <CardDescription>{t.rich("trafficCapture.desc", richTags)}</CardDescription>
+            </div>
           </CardHeader>
           <CardContent className="flex items-center justify-between gap-4">
             <Label htmlFor="traffic-capture" className="text-sm font-normal text-muted-foreground">
@@ -321,14 +323,16 @@ export default function SystemSettingsPage() {
         </Card>
 
         <Card className="mb-4 break-inside-avoid md:mb-6">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
+          <CardHeader className="flex-row items-center gap-3 space-y-0 pb-3">
+            <span className="grid size-8 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
               <RadioTowerIcon className="size-4" />
-              {t("agentBinding.title")}
-            </CardTitle>
-            <CardDescription id="agent-traffic-binding-description">
-              {t.rich("agentBinding.desc", richTags)}
-            </CardDescription>
+            </span>
+            <div className="min-w-0 flex-1">
+              <CardTitle className="text-base">{t("agentBinding.title")}</CardTitle>
+              <CardDescription id="agent-traffic-binding-description">
+                {t.rich("agentBinding.desc", richTags)}
+              </CardDescription>
+            </div>
           </CardHeader>
           <CardContent className="flex items-center justify-between gap-4">
             <Label htmlFor="agent-traffic-binding" className="text-sm font-normal text-muted-foreground">
@@ -345,12 +349,14 @@ export default function SystemSettingsPage() {
         </Card>
 
         <Card className="mb-4 break-inside-avoid md:mb-6">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
+          <CardHeader className="flex-row items-center gap-3 space-y-0 pb-3">
+            <span className="grid size-8 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
               <RadioTowerIcon className="size-4" />
-              {t("globalProxy.title")}
-            </CardTitle>
-            <CardDescription>{t.rich("globalProxy.desc", richTags)}</CardDescription>
+            </span>
+            <div className="min-w-0 flex-1">
+              <CardTitle className="text-base">{t("globalProxy.title")}</CardTitle>
+              <CardDescription>{t.rich("globalProxy.desc", richTags)}</CardDescription>
+            </div>
           </CardHeader>
           <CardContent className="flex flex-col gap-2">
             <Label htmlFor="global-proxy" className="text-sm font-normal text-muted-foreground">
@@ -376,12 +382,14 @@ export default function SystemSettingsPage() {
         </Card>
 
         <Card className="mb-4 break-inside-avoid md:mb-6">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
+          <CardHeader className="flex-row items-center gap-3 space-y-0 pb-3">
+            <span className="grid size-8 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
               <ShieldAlertIcon className="size-4" />
-              {t("constraints.title")}
-            </CardTitle>
-            <CardDescription>{t.rich("constraints.desc", richTags)}</CardDescription>
+            </span>
+            <div className="min-w-0 flex-1">
+              <CardTitle className="text-base">{t("constraints.title")}</CardTitle>
+              <CardDescription>{t.rich("constraints.desc", richTags)}</CardDescription>
+            </div>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <div className="flex items-center justify-between gap-4">
@@ -411,13 +419,22 @@ export default function SystemSettingsPage() {
           </CardContent>
         </Card>
 
+        <div className="mb-3 flex items-center gap-2 break-inside-avoid first:mt-0 [&+*]:mb-4">
+          <span className="text-muted-foreground text-xs font-medium uppercase tracking-wide">
+            {t("group.network")}
+          </span>
+          <span className="h-px flex-1 bg-border" />
+        </div>
+
         <Card className="mb-4 break-inside-avoid md:mb-6">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
+          <CardHeader className="flex-row items-center gap-3 space-y-0 pb-3">
+            <span className="grid size-8 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
               <FlaskConicalIcon className="size-4" />
-              {t("experimental.title")}
-            </CardTitle>
-            <CardDescription>{t.rich("experimental.desc", richTags)}</CardDescription>
+            </span>
+            <div className="min-w-0 flex-1">
+              <CardTitle className="text-base">{t("experimental.title")}</CardTitle>
+              <CardDescription>{t.rich("experimental.desc", richTags)}</CardDescription>
+            </div>
           </CardHeader>
           <CardContent className="flex items-center justify-between gap-4">
             <Label htmlFor="noa-compaction" className="text-sm font-normal text-muted-foreground">
@@ -434,12 +451,14 @@ export default function SystemSettingsPage() {
         </Card>
 
         <Card className="mb-4 break-inside-avoid md:mb-6">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
+          <CardHeader className="flex-row items-center gap-3 space-y-0 pb-3">
+            <span className="grid size-8 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
               <SearchIcon className="size-4" />
-              {t("webSearch.title")}
-            </CardTitle>
-            <CardDescription>{t.rich("webSearch.desc", richTags)}</CardDescription>
+            </span>
+            <div className="min-w-0 flex-1">
+              <CardTitle className="text-base">{t("webSearch.title")}</CardTitle>
+              <CardDescription>{t.rich("webSearch.desc", richTags)}</CardDescription>
+            </div>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <div className="flex items-center justify-between gap-4">
@@ -598,12 +617,14 @@ export default function SystemSettingsPage() {
         </Card>
 
         <Card className="mb-4 break-inside-avoid md:mb-6">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
+          <CardHeader className="flex-row items-center gap-3 space-y-0 pb-3">
+            <span className="grid size-8 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
               <RadioTowerIcon className="size-4" />
-              {t("python.title")}
-            </CardTitle>
-            <CardDescription>{t.rich("python.desc", richTags)}</CardDescription>
+            </span>
+            <div className="min-w-0 flex-1">
+              <CardTitle className="text-base">{t("python.title")}</CardTitle>
+              <CardDescription>{t.rich("python.desc", richTags)}</CardDescription>
+            </div>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
             <div className="flex items-center gap-2">
@@ -624,13 +645,22 @@ export default function SystemSettingsPage() {
           </CardContent>
         </Card>
 
+        <div className="mb-3 flex items-center gap-2 break-inside-avoid first:mt-0 [&+*]:mb-4">
+          <span className="text-muted-foreground text-xs font-medium uppercase tracking-wide">
+            {t("group.workload")}
+          </span>
+          <span className="h-px flex-1 bg-border" />
+        </div>
+
         <Card className="mb-4 break-inside-avoid md:mb-6">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
+          <CardHeader className="flex-row items-center gap-3 space-y-0 pb-3">
+            <span className="grid size-8 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
               <CpuIcon className="size-4" />
-              {t("workers.title")}
-            </CardTitle>
-            <CardDescription>{t.rich("workers.desc", richTags)}</CardDescription>
+            </span>
+            <div className="min-w-0 flex-1">
+              <CardTitle className="text-base">{t("workers.title")}</CardTitle>
+              <CardDescription>{t.rich("workers.desc", richTags)}</CardDescription>
+            </div>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
             <div className="flex items-center gap-2">
@@ -650,13 +680,22 @@ export default function SystemSettingsPage() {
           </CardContent>
         </Card>
 
+        <div className="mb-3 flex items-center gap-2 break-inside-avoid first:mt-0 [&+*]:mb-4">
+          <span className="text-muted-foreground text-xs font-medium uppercase tracking-wide">
+            {t("group.interface")}
+          </span>
+          <span className="h-px flex-1 bg-border" />
+        </div>
+
         <Card className="mb-4 break-inside-avoid md:mb-6">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
+          <CardHeader className="flex-row items-center gap-3 space-y-0 pb-3">
+            <span className="grid size-8 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
               <LanguagesIcon className="size-4" />
-              {t("language.title")}
-            </CardTitle>
-            <CardDescription>{t("language.desc")}</CardDescription>
+            </span>
+            <div className="min-w-0 flex-1">
+              <CardTitle className="text-base">{t("language.title")}</CardTitle>
+              <CardDescription>{t("language.desc")}</CardDescription>
+            </div>
           </CardHeader>
           <CardContent className="flex items-center justify-between gap-4">
             <Label htmlFor="ui-language" className="text-sm font-normal text-muted-foreground">
@@ -678,12 +717,14 @@ export default function SystemSettingsPage() {
         </Card>
 
         <Card className="mb-4 break-inside-avoid md:mb-6">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
+          <CardHeader className="flex-row items-center gap-3 space-y-0 pb-3">
+            <span className="grid size-8 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
               <KeyboardIcon className="size-4" />
-              {t("sendKey.title")}
-            </CardTitle>
-            <CardDescription>{t.rich("sendKey.desc", richTags)}</CardDescription>
+            </span>
+            <div className="min-w-0 flex-1">
+              <CardTitle className="text-base">{t("sendKey.title")}</CardTitle>
+              <CardDescription>{t.rich("sendKey.desc", richTags)}</CardDescription>
+            </div>
           </CardHeader>
           <CardContent className="flex items-center justify-between gap-4">
             <Label htmlFor="chat-send-mode" className="text-sm font-normal text-muted-foreground">

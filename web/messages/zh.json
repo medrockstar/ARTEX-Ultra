@@ -3187,6 +3187,11 @@
     "configured": "已配置",
     "onSuffix": " · 已开启",
     "offSuffix": " · 已关闭",
+    "group": {
+      "network": "网络与暴露",
+      "workload": "负载与隔离",
+      "interface": "界面"
+    },
     "toast": {
       "saveFailed": "保存失败：{error}",
       "workersInvalid": "并发数必须是大于 0 的整数",
