@@ -1092,3 +1092,51 @@ portables, par valeur décroissante :
 - Skills → load_skill à la demande (S-3), arborescence catégories (S-7)
 - Intercept → approbation par catégorie (S-4)
 - Threat-watch PoC → searcher Sploitus mode=exploit (P-4)
+
+## 22. Demandes marché (Reddit, déc 2026) — audité 29 déc
+Analyse des fils r/cybersecurity, r/Pentesting, r/AskNetsec, r/blueteamsec sur
+ARTEX (l'outil fait l'objet d'alertes FBI/Microsoft ; forte discussion).
+**Constat : ARTEX-Ultra couvre déjà ~10 des 13 demandes.** Détail + vrais gaps :
+
+- [x] **1. Plafond de coût tokens** — déjà fait (#44 `tasks.token_budget` :
+  gate + alerte d'overrun + ROI en wrap-up, `agent/budget.go`). Estimation de
+  tokens aussi (`sidequestion/EstimateInputTokens`). _Gap mineur_ : estimation
+  en **USD** pré-run (nécessite table de prix/profil, volatile) → non fait.
+- [ ] **2. Panneau de contrôle live du run** — backend présent (`kill_work`,
+  `steer_work`, activités) ; _gap_ : widget UI live (kill/pause/workers/scope).
+  UI, non vérifiable sans runtime → à faire côté front.
+- [x] **3. Score de confiance / dédup** — `confidence` existe déjà : qualitatif
+  sur les facts (observed/inferred) et sur les tables `sec_*` ; axe « vérifié vs
+  non » couvert par `verified_at` (fait cette session). Une colonne numérique sur
+  `findings` dupliquerait ces signaux (migration) → non fait, à dessein.
+- [x] **4. Builds vérifiables** — `release.yml` génère déjà `SHA256SUMS` ;
+  rapports signés Ed25519 (#30). _Gap mineur optionnel_ : signature cosign/GPG
+  des binaires (risque de casser le workflow release à l'aveugle) → non fait.
+- [x] **5. Anti-dérive de scope** — déjà fait : `security/scope/scope.go`
+  (`ARTEX_SCOPE_ENFORCE`), `server/scope_wiring.go` (HostsByTask), blocage
+  d'egress avec message explicite anti-bypass (`traffic/egress.go`).
+- [x] **6. Volet défensif / détection** — déjà un sous-système complet :
+  `detections/` (Sigma/Suricata/ATT&CK), CI `detections.yml` (8 tests),
+  triage `detections/triage/`, guides `docs/defense-{ko,en}.md`.
+- [ ] **7. Mode discret (OPSEC)** — rate-limiting adaptatif présent (#8octies) ;
+  _gap_ : un **profil « engagement »** explicite (volume réduit, éviter canaries,
+  logs discrets). Petit, faisable → candidat réel.
+- [x] **8. Rapport remédiation + ATT&CK** — déjà : `## Remediation` obligatoire
+  dans le rapport (`promptcatalog.go` ReporterDefaultPrompt, `orchestration.go`),
+  mapping ATT&CK par phase ajouté cette session.
+- [ ] **9. Injection comptes de test + trafic** — plomberie présente (gestion
+  des comptes de test `intercept/prompt.go`, capture trafic MITM `traffic/`) ;
+  _gap_ : une entrée de tâche **first-class** « 2 comptes + trafic » au démarrage.
+  Candidat réel, moyen.
+- [ ] **10. Moteur de preuve logique métier** (IDOR double-compte + canary,
+  XSS headless, SSRF callback) — **LAB requis** : développement ET validation
+  exigent une cible réelle. Différé.
+- [ ] **11. Scan authentifié** (creds en session) — **LAB requis**. Différé.
+- [ ] **12. Benchmarks publics reproductibles** — harness + `verify_claims`
+  prêts ; publier des résultats exige des **runs réels (LAB)**. Différé.
+- [ ] **13. Intégration CMDB** — ticketing déjà présent (#8septies) ; CMDB =
+  nouveau connecteur, à spécifier. Candidat.
+
+**Vrais gaps buildables sans lab** : #2 (UI), #7 (profil OPSEC), #9 (injection
+comptes/trafic), #13 (CMDB) ; options mineures : #1 USD, #4 cosign.
+**LAB requis** : #10, #11, #12.
