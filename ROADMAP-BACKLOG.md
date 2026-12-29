@@ -257,6 +257,27 @@ nom de conteneur (docker DNS) au lieu de 127.0.0.1 — requis car l'agent tourne
 - Fix cosmétique : projection `matched_findings` du JSON inclut désormais evidence+summary.
 - Gap restant : seed ne parse pas les hostnames docker-DNS → 17bis.
 
+### 15bis. ✅ Reference humaine câblée dans le benchmark (#50, 29 déc)
+Le comparatif « nous vs un humain » existe côté outillage ; il manque encore de
+vrais runs humains (donnée humaine, pas du code).
+- `--reference human` : même image, même `task_goal`, même regex, même
+  `min_findings`, même conteneur jetable — mais le harness n'attaque pas et ne
+  chronomètre pas. Il imprime `target_url`, puis score la tâche passée en
+  `--attach-task` avec les critères du scénario identique.
+- `human_minutes` / `solver` / `approach` sont saisis à la main
+  (`--human-minutes`, `--solver`, `--approach`) : le temps humain vient d'un autre
+  canal, rien à OCRiser côté harness.
+- `verify_claims.py` refuse un run humain incomplet, un `human_minutes` non
+  scalaire ou hors [0, 2880] min, et un `duration_seconds` > 10× le temps humain
+  (signe que deux runs ont été mélangés). Les agrégats agent excluent les runs
+  humains pour rester cohérents avec la table « Runs de l'agent ».
+- Scorecard : nouvelle table « Référence humaine » + table « Agent vs humain »
+  appariée **par image de cible** (`target.image`), ne comptant que les runs
+  résolus de chaque côté — un agent qui abandonne vite et un humain qui
+  abandonne n'ont pas de temps-de-résolution.
+- Scénario livré : `scenarios/juice-shop-sqli-login-human-baseline.json`,
+  pendant exact de `juice-shop-sqli-login`.
+
 ---
 
 ## À FAIRE — PROCHAINE VAGUE (IA & connexions) ⬜

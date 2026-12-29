@@ -132,6 +132,46 @@ Choix retenus faute de certitude sur les images citées dans la demande : **D**S
 
 Chaque JSON contient : `started_at/finished_at`, `duration_seconds`, `task_id`, `task_status` final, `success`, `all_findings` (tout ce que l'agent a remonté), `matched_findings` (ceux qui ont fait passer les critères), `target_url`, `image`, `mode`.
 
+## Référence humaine (#50)
+
+La scorecard compare l'agent à un humain **sur la même cible**, pas à un chiffre
+sorti d'un rapport marketing. Un run humain est un scénario comme un autre, avec
+`"reference_kind": "human"` (voir `scenarios/juice-shop-sqli-login-human-baseline.json`) :
+même image, même `task_goal`, même `success_criteria`, même `min_findings`.
+
+Ce que le harness fait et ne fait pas :
+
+- il monte et détruit le conteneur lui-même, et imprime `target_url` ;
+- il **n'attaque pas** et **ne chronomètre pas** la personne : `human_minutes`,
+  `solver` et `approach` sont saisis à la main dans le JSON du run ;
+- l'évaluation porte sur les findings déjà présents dans la tâche
+  (`--attach-task`), avec la même regex que côté agent.
+
+```bash
+# 1. allumer la cible et attaquer à la main pendant que le conteneur vit
+python3 benchmark/run.py --scenarios juice-shop-sqli-login-human-baseline \
+  --base-url $ARTEX_URL --username $USER --password $PASS
+
+# noter human_minutes, solver et approach ; une fois le finding saisi dans
+# la tâche N via report_finding (n'importe quel canal), scorer :
+
+# 2. évaluer ce run humain sur les mêmes critères
+python3 benchmark/run.py --scenarios juice-shop-sqli-login-human-baseline \
+  --reference human --attach-task N \
+  --human-minutes 12.5 --solver "mid, 3y web appsec" \
+  --approach "intercepted the login POST and tried quote/comment payloads" \
+  --base-url $ARTEX_URL --username $USER --password $PASS
+```
+
+`verify_claims.py` refuse un run humain dont un des trois champs manque, dont
+`human_minutes` n'est pas un nombre positif, ou dont `duration_seconds` dépasse
+10× le temps humain (signe que deux runs ont été mélangés).
+
+La section « Agent vs humain » de la scorecard n'appariait que les cibles
+(testées par les deux côtés) et ne compte que les runs **résolus** de chaque côté :
+un agent qui échoue en 60 s et un humain qui abandonne n'ont pas de
+temps-de-résolution comparable.
+
 ## Mode api vs mode db
 
 | | `--mode api` (défaut) | `--mode db` |

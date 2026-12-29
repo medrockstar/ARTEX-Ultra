@@ -37,6 +37,11 @@ CONFIRMED_FINDING_STATUSES = {"confirmed", "resolved", "fixed"}
 # Fields every run record must carry (run.py writes them unconditionally).
 MANDATORY_FIELDS = ("scenario", "started_at", "success", "matched_findings", "task_id")
 
+# #50 — manual fields a human reference run cannot derive on its own. They are
+# typed in by hand, so the verifier is the only thing that would catch a typo or
+# a blank left behind; the harness never measured them.
+HUMAN_FIELDS = ("human_minutes", "solver", "approach")
+
 
 def load_records():
     """Return (records, problems): problems are (filename, reason) pairs for
@@ -85,6 +90,43 @@ def check_record(rec):
     elif matched and any(s in CONFIRMED_FINDING_STATUSES for s in statuses):
         issues.append("success=false but matched findings include a confirmed status")
 
+    if rec.get("reference_kind") == "human":
+        issues.extend(check_human_record(rec))
+
+    return issues
+
+
+def check_human_record(rec):
+    """A human run's timing is typed in, so check it is there and plausible."""
+    issues = []
+    for field in HUMAN_FIELDS:
+        if rec.get(field) is None or str(rec.get(field)).strip() == "":
+            issues.append("human run without %s" % field)
+    minutes = rec.get("human_minutes")
+    if minutes is not None:
+        try:
+            minutes = float(minutes)
+        except (TypeError, ValueError):
+            issues.append("human_minutes is not a number: %r" % (rec.get("human_minutes"),))
+        else:
+            # Under a minute means the field was probably filled in prefilled
+            # or truncated; above two days means it is not a comparable run.
+            if minutes <= 0 or minutes > 2880:
+                issues.append("human_minutes out of range: %r" % (minutes,))
+    duration = rec.get("duration_seconds")
+    if duration is not None:
+        try:
+            duration = float(duration)
+        except (TypeError, ValueError):
+            pass
+        else:
+            # The harness clock only brackets the container's life: it cannot
+            # exceed the human's own time on the same target by order of
+            # magnitude unless the two were recorded on different runs.
+            if minutes and duration > (minutes * 60.0) * 10:
+                issues.append("duration_seconds=%s is >10x human_minutes (%s min): "
+                              "record likely mixes two runs"
+                              % (rec.get("duration_seconds"), rec.get("human_minutes")))
     return issues
 
 
@@ -147,8 +189,12 @@ def main():
     # write_scorecard) and compare against the published scorecard rows.
     derived = {}
     for name in sorted(by_scenario):
-        runs = by_scenario[name]
+        # write_scorecard() puts human runs in their own table, so the "Runs de
+        # l'agent" rows only cover agent records (#50).
+        runs = [r for r in by_scenario[name] if r.get("reference_kind") != "human"]
         n = len(runs)
+        if not n:
+            continue
         wins = sum(1 for r in runs if r.get("success"))
         durations = [r.get("duration_seconds") or 0 for r in runs]
         derived[name] = {

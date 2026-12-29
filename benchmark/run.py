@@ -19,11 +19,16 @@ Usage :
     python3 benchmark/run.py --mode db --base-url http://127.0.0.1:8787
     python3 benchmark/run.py --token <JWT> --base-url http://127.0.0.1:8787
     python3 benchmark/run.py --list
+
+    # #50 : run de référence humain, même cible, mêmes critères, même horloge
+    python3 benchmark/run.py --reference human --observe-only \
+        --scenarios juice-shop-sqli-login-human-baseline --token "$JWT"
 """
 
 import argparse
 import datetime
 import json
+import math
 import os
 import random
 import re
@@ -43,6 +48,7 @@ SCORECARD = RESULTS_DIR / "scorecard.md"
 
 TERMINAL_TASK_STATUSES = {"done", "failed", "timeout"}
 CONFIRMED_FINDING_STATUSES = {"confirmed", "resolved", "fixed"}
+MANUAL_RECORD_FIELDS = ("human_minutes", "solver", "approach")
 
 
 # ---------------------------------------------------------------- HTTP ----
@@ -282,6 +288,50 @@ def evaluate(scenario, findings):
     return ok, matched
 
 
+def human_minutes_of(record):
+    """Wall-clock minutes a human needed, as filled in by hand after the run."""
+    value = record.get("human_minutes")
+    if value is None:
+        return None
+    try:
+        value = float(value)
+    except (TypeError, ValueError):
+        return None
+    return value if value > 0 else None
+
+
+def median(values):
+    ordered = sorted(values)
+    n = len(ordered)
+    if n == 0:
+        return None
+    mid = n // 2
+    return ordered[mid] if n % 2 else (ordered[mid - 1] + ordered[mid]) / 2.0
+
+
+def speedup_vs_human(agent_runs, human_runs):
+    """Agent seconds per solved scenario ÷ human minutes per solved scenario.
+
+    Both sides are taken over *solved* runs only: an agent that fails in 60 s
+    and a human who gives up have no time-to-solve to compare, and averaging
+    them in would flatter whichever side quits sooner. Returns None when
+    either side has no solved run, so the scorecard prints n/a instead of a
+    ratio built on nothing.
+    """
+    agent_solved = [r for r in agent_runs if r.get("success")]
+    human_solved = [r for r in human_runs if r.get("success")]
+    agent_durs = [float(r.get("duration_seconds") or 0) for r in agent_solved]
+    human_mins = [human_minutes_of(r) for r in human_solved]
+    human_mins = [m for m in human_mins if m]
+    if not agent_durs or not human_mins:
+        return None
+    agent_median_s = median(agent_durs)
+    human_median_min = median(human_mins)
+    if not agent_median_s or not human_median_min:
+        return None
+    return agent_median_s / (human_median_min * 60.0)
+
+
 def collect_findings(scenario_name, args, task_id):
     if args.mode == "db":
         return db_findings(task_id)
@@ -319,11 +369,18 @@ def load_all_results():
     return results
 
 
+def kind_of(result):
+    """agent | human — records written before #50 carry no reference_kind."""
+    return "human" if result.get("reference_kind") == "human" else "agent"
+
+
 def write_scorecard():
     results = load_all_results()
     by_scenario = {}
+    by_kind = {"agent": [], "human": []}
     for result in results:
         by_scenario.setdefault(result.get("scenario", "?"), []).append(result)
+        by_kind[kind_of(result)].append(result)
 
     lines = [
         "# ARTEX-Ultra — Benchmark scorecard",
@@ -331,11 +388,15 @@ def write_scorecard():
         "Généré le %s par benchmark/run.py (cumulatif, jamais réécrit à zéro)." %
         datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "",
+        "## Runs de l'agent",
+        "",
         "| scenario | runs | success_rate | avg_duration | avg_findings | findings_confirmés | last_run |",
         "|---|---|---|---|---|---|---|",
     ]
     for name in sorted(by_scenario):
-        runs = by_scenario[name]
+        runs = [r for r in by_scenario[name] if kind_of(r) == "agent"]
+        if not runs:
+            continue
         n = len(runs)
         wins = sum(1 for r in runs if r.get("success"))
         rate = "%.0f%%" % (100.0 * wins / n) if n else "n/a"
@@ -348,6 +409,69 @@ def write_scorecard():
         last = max(r.get("finished_at", "") for r in runs)
         lines.append("| %s | %d | %s | %s | %s | %d | %s |" %
                      (name, n, rate, avg_dur, avg_find, confirmed, last))
+
+    human_runs = by_kind["human"]
+    lines += [
+        "",
+        "## Référence humaine (#50)",
+        "",
+        "| scenario | runs | solved | median_minutes | solver | last_run |",
+        "|---|---|---|---|---|---|",
+    ]
+    for name in sorted(by_scenario):
+        runs = [r for r in by_scenario[name] if kind_of(r) == "human"]
+        if not runs:
+            continue
+        solved = [r for r in runs if r.get("success")]
+        mins = [human_minutes_of(r) for r in solved]
+        mins = [m for m in mins if m]
+        med = "%.1f min" % median(mins) if mins else "à remplir"
+        solvers = sorted({r.get("solver") or "—" for r in runs})
+        last = max(r.get("finished_at", "") for r in runs)
+        lines.append("| %s | %d | %d | %s | %s | %s |" %
+                     (name, len(runs), len(solved), med, ", ".join(solvers), last))
+
+    lines += [
+        "",
+        "## Agent vs humain",
+        "",
+        "Comparaison à périmètre identique : chaque run humain n'est comparé "
+        "qu'aux runs de l'agent sur **la même cible** (même `target.image`), "
+        "et seulement sur les runs résolus de chaque côté. Un agent qui échoue "
+        "vite et un humain qui abandonne n'ont pas de temps-de-résolution à "
+        "mettre au numérateur ou au dénominateur.",
+        "",
+        "| target | agent_runs | agent_solved | agent_median | human_runs | human_solved | human_median | speedup |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    by_mask = {}
+    for result in results:
+        by_mask.setdefault((result.get("image") or "?", kind_of(result)), []).append(result)
+    compared = 0
+    for (image, kind) in sorted(by_mask):
+        if kind != "agent":
+            continue
+        agent_runs = by_mask[(image, "agent")]
+        human_runs = by_mask.get((image, "human"), [])
+        if not human_runs:
+            continue
+        compared += 1
+        agent_solved = [r for r in agent_runs if r.get("success")]
+        human_solved = [r for r in human_runs if r.get("success")]
+        agent_durs = [float(r.get("duration_seconds") or 0) for r in agent_solved]
+        human_mins = [human_minutes_of(r) for r in human_solved]
+        human_mins = [m for m in human_mins if m]
+        agent_med = "%.0fs" % median(agent_durs) if agent_durs else "—"
+        human_med = "%.1f min" % median(human_mins) if human_mins else "à remplir"
+        ratio = speedup_vs_human(agent_runs, human_runs)
+        speedup = "—" if ratio is None else ("%.1f× plus rapide" % ratio if ratio >= 1
+                                             else "%.1f× plus lent" % (1.0 / ratio))
+        lines.append("| %s | %d | %d | %s | %d | %d | %s | %s |" %
+                     (image, len(agent_runs), len(agent_solved), agent_med,
+                      len(human_runs), len(human_solved), human_med, speedup))
+    if compared == 0:
+        lines.append("| — | — | — | — | — | — | — | aucun run humain sur une cible déjà "
+                     "testée par l'agent |")
     lines.append("")
     SCORECARD.parent.mkdir(parents=True, exist_ok=True)
     SCORECARD.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -368,10 +492,12 @@ def run_scenario(scenario, args):
         docker_pull(image)
 
     container = None
+    reference_kind = args.reference or scenario.get("reference_kind") or "agent"
     run_record = {
         "scenario": name,
         "started_at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "mode": args.mode,
+        "reference_kind": reference_kind,
         "image": image,
         "success": False,
         "matched_findings": [],
@@ -379,6 +505,60 @@ def run_scenario(scenario, args):
         "task_status": None,
     }
     started = time.time()
+    if reference_kind == "human":
+        # #50 : the human side of the comparison. The harness still owns the
+        # container and still scores the task with the same criteria, but it
+        # cannot time a person — it prints the URL and lets us fill the manual
+        # fields in afterwards (see scenarios/*-human-baseline.json notes).
+        started = time.time()
+        try:
+            container, host_port, target_url = docker_start(
+                name, image, container_port, target.get("env"), network=args.network)
+            run_record["target_url"] = target_url
+            ready_path = target.get("ready_http", "/")
+            if not wait_ready("http://127.0.0.1:%d%s" % (host_port, ready_path),
+                              int(target.get("ready_timeout_minutes", 5)) * 60, ready_path):
+                run_record["error"] = "target_not_ready"
+                return run_record
+            run_record["reference_ready_at"] = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            run_record["manual_fields_pending"] = list(MANUAL_RECORD_FIELDS)
+            print("  [human] cible %s prête — attaque manuelle maintenant, puis remplir %s"
+                  % (target_url, ", ".join(MANUAL_RECORD_FIELDS)))
+            if not args.attach_task:
+                run_record["task_id"] = None
+                run_record["human_minutes"] = None
+                run_record["solver"] = ""
+                run_record["approach"] = ""
+                print("  [human] aucun --attach-task : run enregistré sans évaluation "
+                      "(relancer avec --attach-task <id> une fois le finding humain saisi)")
+                return run_record
+            run_record["task_id"] = args.attach_task
+            findings = collect_findings(name, args, args.attach_task)
+            ok, matched = evaluate(scenario, findings)
+            run_record["success"] = bool(ok)
+            run_record["all_findings"] = findings
+            run_record["matched_findings"] = [
+                {k: f.get(k) for k in ("vulnclass", "severity", "status", "name",
+                                       "evidence", "summary")}
+                for f in matched]
+            run_record["human_minutes"] = args.human_minutes
+            run_record["solver"] = args.solver
+            run_record["approach"] = args.approach
+            print("  [human] success=%s (%d findings retenus / %d remontés)"
+                  % (run_record["success"], len(matched), len(findings)))
+            return run_record
+        finally:
+            run_record["duration_seconds"] = round(time.time() - started, 1)
+            run_record["finished_at"] = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            if container:
+                docker_stop(container)
+            stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+            RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+            out = RESULTS_DIR / ("%s-%s.json" % (name, stamp))
+            out.write_text(json.dumps(run_record, indent=2, ensure_ascii=False) + "\n",
+                           encoding="utf-8")
+            print("  [write] %s" % out)
+
     try:
         container, host_port, target_url = docker_start(name, image, container_port,
                                                         target.get("env"),
@@ -410,6 +590,7 @@ def run_scenario(scenario, args):
                                      description, task_timeout)
         run_record["task_id"] = task_id
         print("  [artex] task #%s créée" % task_id)
+
 
         status, timed_out = poll_task(args, scenario, task_id, started, target_url)
         run_record["task_status"] = status or ("benchmark_timeout" if timed_out else "unknown")
@@ -468,6 +649,18 @@ def arg_parser():
     parser.add_argument("--scenarios", nargs="*", default=[],
                         help="noms de scénarios à lancer (défaut: tous)")
     parser.add_argument("--pull", action="store_true", help="docker pull avant chaque run")
+    parser.add_argument("--reference", choices=["agent", "human"], default="",
+                        help="qui attaque la cible (#50) : agent (défaut) ou human ; "
+                             "défaut = le champ reference_kind du scénario")
+    parser.add_argument("--attach-task", default="",
+                        help="--reference human : id de tâche ARTEX dont les findings "
+                             "ont été saisis à la main, à évaluer avec les mêmes critères")
+    parser.add_argument("--human-minutes", type=float, default=None,
+                        help="--reference human : minutes réelles de résolution humaine")
+    parser.add_argument("--solver", default="",
+                        help="--reference human : qui a fait le run (ex: 'mid, 3y appsec')")
+    parser.add_argument("--approach", default="",
+                        help="--reference human : une ligne, ce qui a été fait")
     parser.add_argument("--list", action="store_true", help="lister les scénarios puis sortir")
     return parser
 
@@ -498,6 +691,30 @@ def run_all(args):
 
     if not shutil.which("docker"):
         print("docker introuvable dans le PATH", file=sys.stderr)
+        return 2
+
+    if args.reference == "human":
+        if not args.attach_task:
+            print("--reference human : --attach-task requis (la tâche qui porte le "
+                  "finding humain)", file=sys.stderr)
+            return 2
+        if args.human_minutes is None or args.human_minutes <= 0:
+            print("--reference human : --human-minutes requis (minutes réelles > 0)",
+                  file=sys.stderr)
+            return 2
+        if not args.solver.strip():
+            print("--reference human : --solver requis (qui a résolu, quel niveau)",
+                  file=sys.stderr)
+            return 2
+        # L'évaluation humaine lit la tâche via l'API/la base : le JWT sert plus
+        # loin pour collect_findings, on l'obtient donc comme pour un run agent
+        # avant de toucher au docker.
+        if not args.token and args.password:
+            args.token = api_login(args.base_url, args.username, args.password)
+            print("[auth] JWT obtenu via /api/auth/login")
+    elif args.attach_task or args.human_minutes is not None or args.solver or args.approach:
+        print("--attach-task/--human-minutes/--solver/--approach ne valent que "
+              "pour --reference human", file=sys.stderr)
         return 2
 
     PSQL_CONTAINER = args.pg_container
