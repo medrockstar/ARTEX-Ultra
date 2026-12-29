@@ -108,6 +108,7 @@ def check_human_record(rec):
             minutes = float(minutes)
         except (TypeError, ValueError):
             issues.append("human_minutes is not a number: %r" % (rec.get("human_minutes"),))
+            minutes = None
         else:
             # Under a minute means the field was probably filled in prefilled
             # or truncated; above two days means it is not a comparable run.
