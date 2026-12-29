@@ -191,10 +191,15 @@ PoC code jamais exécuté par le watcher (même politique que cve-watch.py).
 `go build ./...` + `go test ./...` (agent, db, report) verts en conteneur
 golang:1.26 lors des vagues budget/rapport ; pas de conflit de noms.
 
-### 11. ⬜ Vérifier le prompt worker (ligne chinoise ajoutée)
-`agent/worker.go` : la consigne "avant prove_goal, rejouer le PoC puis
-verify_finding" a été ajoutée en chinois. Vérifier qu'elle est au bon endroit
-du prompt et qu'elle ne contredit pas le wrap-up.
+### 11. ✅ Vérifier le prompt worker (ligne chinoise ajoutée) — audité (29 déc)
+`agent/worker.go:246` : la consigne « after reporting a vulnerability and before
+prove_goal ends this intent, replay the PoC once more → verify_finding(confirmed=…) »
+est désormais **en anglais** (vague d'anglicisation §16), bien placée juste après
+le bloc report_finding (`:245`), dans la section d'usage des outils du worker.
+Pas de contradiction avec le wrap-up : la phase de settlement cache Bash
+(`worker.go:452` `wrapupSettlement("worker", []string{"Bash"})`, cf. `:512`
+« Bash hidden »), donc le replay (qui exige Bash) ne peut pas s'y déclencher — le
+wrap-up ne fait que record_finding + résumé. Rien à corriger.
 
 ---
 
