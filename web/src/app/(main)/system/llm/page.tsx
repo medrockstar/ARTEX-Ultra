@@ -4,6 +4,7 @@ import * as React from "react";
 
 import {
   CheckIcon,
+  CloudIcon,
   CpuIcon,
   Loader2Icon,
   PlugZapIcon,
@@ -486,7 +487,13 @@ function ProfileSheet({
                     type="button"
                     size="sm"
                     variant={g.detected ? "default" : "outline"}
-                    title={g.detected ? t("profile.gateway.detected", { n: g.model_count ?? 0 }) : g.base_url}
+                    title={
+                      g.cloud
+                        ? (g.note ?? g.base_url)
+                        : g.detected
+                          ? t("profile.gateway.detected", { n: g.model_count ?? 0 })
+                          : g.base_url
+                    }
                     onClick={() => {
                       setFormat(g.format);
                       setBaseUrl(g.base_url);
@@ -495,6 +502,7 @@ function ProfileSheet({
                     }}
                   >
                     {g.name}
+                    {g.cloud && <CloudIcon className="size-3 text-sky-400" />}
                     {g.detected && <span className="size-1.5 rounded-full bg-emerald-400" />}
                   </Button>
                 ))}
@@ -897,9 +905,7 @@ export default function LLMPage() {
               <span className="tabular-nums">{t("page.summary.profiles", { n: profiles.length })}</span>
               <span className="text-border">·</span>
               <span className="inline-flex items-center gap-1 tabular-nums">
-                <span
-                  className={cn("size-1.5 rounded-full", poolOn ? "bg-emerald-500" : "bg-muted-foreground/40")}
-                />
+                <span className={cn("size-1.5 rounded-full", poolOn ? "bg-emerald-500" : "bg-muted-foreground/40")} />
                 {poolOn ? t("page.summary.poolOn") : t("page.summary.poolOff")}
               </span>
             </p>

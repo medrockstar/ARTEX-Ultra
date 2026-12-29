@@ -1087,6 +1087,8 @@ export interface LocalGateway {
   default_port: number;
   detected: boolean;
   model_count?: number;
+  cloud?: boolean; // hosted provider: never probed, prefills a base_url template
+  note?: string; // how to finish wiring a cloud preset
 }
 
 // ---- LLM 重试策略 ----
