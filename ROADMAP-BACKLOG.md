@@ -1102,9 +1102,11 @@ ARTEX (l'outil fait l'objet d'alertes FBI/Microsoft ; forte discussion).
   gate + alerte d'overrun + ROI en wrap-up, `agent/budget.go`). Estimation de
   tokens aussi (`sidequestion/EstimateInputTokens`). _Gap mineur_ : estimation
   en **USD** pré-run (nécessite table de prix/profil, volatile) → non fait.
-- [ ] **2. Panneau de contrôle live du run** — backend présent (`kill_work`,
-  `steer_work`, activités) ; _gap_ : widget UI live (kill/pause/workers/scope).
-  UI, non vérifiable sans runtime → à faire côté front.
+- [x] **2. Panneau de contrôle live du run** — déjà couvert côté UI : stop/abort
+  (`chat/page.tsx`), pause/resume des tâches (`function/tasks/page.tsx`), timeline
+  live (`cockpit/`), onglets sessions/overview/broadcast (`tasks/detail/`).
+  Backend `kill_work`/`steer_work` déjà câblé. Un widget unique consolidé
+  (scope + workers + kill au même endroit) serait du polish, pas un manque.
 - [x] **3. Score de confiance / dédup** — `confidence` existe déjà : qualitatif
   sur les facts (observed/inferred) et sur les tables `sec_*` ; axe « vérifié vs
   non » couvert par `verified_at` (fait cette session). Une colonne numérique sur
@@ -1137,6 +1139,11 @@ ARTEX (l'outil fait l'objet d'alertes FBI/Microsoft ; forte discussion).
 - [ ] **13. Intégration CMDB** — ticketing déjà présent (#8septies) ; CMDB =
   nouveau connecteur, à spécifier. Candidat.
 
-**Vrais gaps buildables sans lab** : #2 (UI), #7 (profil OPSEC), #9 (injection
-comptes/trafic), #13 (CMDB) ; options mineures : #1 USD, #4 cosign.
+**Décision produit/utilisateur requise** : #7 (politique OPSEC — change le
+comportement d'attaque), #13 (choix du connecteur CMDB + système externe).
+**Partiel** : #9 — creds+trafic déjà fournissables dans le brief de tâche
+(`intercept/prompt.go` gère les comptes de test) ; un champ d'entrée dédié =
+décision schéma/UI.
+**Options mineures** : #1 estimation USD, #4 signature cosign.
 **LAB requis** : #10, #11, #12.
+**Déjà couvert** : #2, #3, #4 (checksums), #5, #6, #8, #1 (budget).
