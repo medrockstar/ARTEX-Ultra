@@ -3341,6 +3341,14 @@
         "profiles": "모델 설정",
         "retry": "재시도와 백오프"
       },
+      "summary": {
+        "profiles": "모델 설정 {n}개",
+        "poolOn": "순환 켜짐",
+        "poolOff": "순환 꺼짐"
+      },
+      "emptyTitle": "모델 설정이 없습니다",
+      "emptyDesc": "에이전트가 쓸 API 형식과 모델을 먼저 등록하세요.",
+      "emptyAction": "모델 설정 추가",
       "empty": "아직 모델 설정이 없습니다. 오른쪽 위 「새로 만들기」로 첫 설정을 추가하세요.",
       "toast": {
         "activated": "활성화함: {name}",

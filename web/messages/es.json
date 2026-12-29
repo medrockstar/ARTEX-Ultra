@@ -3341,6 +3341,14 @@
         "profiles": "Perfiles de modelo",
         "retry": "Reintentos y backoff"
       },
+      "summary": {
+        "profiles": "{n} perfiles",
+        "poolOn": "Pool activo",
+        "poolOff": "Pool desactivado"
+      },
+      "emptyTitle": "Sin perfiles de modelo",
+      "emptyDesc": "Registre el formato de API y el modelo que usarán sus agentes.",
+      "emptyAction": "Añadir un perfil",
       "empty": "Aún no hay perfiles de modelo. Agregue el primero con «Nuevo» en la parte superior derecha.",
       "toast": {
         "activated": "Activado: {name}",

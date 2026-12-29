@@ -3341,6 +3341,14 @@
         "profiles": "Model profiles",
         "retry": "Retry & backoff"
       },
+      "summary": {
+        "profiles": "{n} profiles",
+        "poolOn": "Pool on",
+        "poolOff": "Pool off"
+      },
+      "emptyTitle": "No model profiles",
+      "emptyDesc": "Register the API format and model your agents should use.",
+      "emptyAction": "Add a model profile",
       "empty": "No model profiles yet. Add your first one with \"New\" at the top right.",
       "toast": {
         "activated": "Activated: {name}",

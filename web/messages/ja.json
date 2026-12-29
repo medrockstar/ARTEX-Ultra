@@ -3341,6 +3341,14 @@
         "profiles": "モデル設定",
         "retry": "再試行とバックオフ"
       },
+      "summary": {
+        "profiles": "モデル設定 {n} 件",
+        "poolOn": "プール有効",
+        "poolOff": "プール無効"
+      },
+      "emptyTitle": "モデル設定がありません",
+      "emptyDesc": "エージェントが使う API 形式とモデルを先に登録してください。",
+      "emptyAction": "モデル設定を追加",
       "empty": "モデル設定がまだありません。右上の「新規作成」から最初の設定を追加してください。",
       "toast": {
         "activated": "有効化しました: {name}",

@@ -3,6 +3,8 @@
 import * as React from "react";
 
 import {
+  CheckIcon,
+  CpuIcon,
   Loader2Icon,
   PlugZapIcon,
   PlusIcon,
@@ -887,9 +889,21 @@ export default function LLMPage() {
   return (
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <h1 className="font-semibold text-xl tracking-tight">LLM</h1>
           <p className="text-muted-foreground text-sm">{t("page.subtitle")}</p>
+          {profiles.length > 0 && (
+            <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground text-xs">
+              <span className="tabular-nums">{t("page.summary.profiles", { n: profiles.length })}</span>
+              <span className="text-border">·</span>
+              <span className="inline-flex items-center gap-1 tabular-nums">
+                <span
+                  className={cn("size-1.5 rounded-full", poolOn ? "bg-emerald-500" : "bg-muted-foreground/40")}
+                />
+                {poolOn ? t("page.summary.poolOn") : t("page.summary.poolOff")}
+              </span>
+            </p>
+          )}
         </div>
         <div className="flex items-center gap-2">
           <Button size="sm" variant="outline" onClick={() => setPoolOpen(true)}>
@@ -930,7 +944,7 @@ export default function LLMPage() {
                     }
                   }}
                   className={cn(
-                    "cursor-pointer gap-0 py-4 outline-none transition-colors hover:border-foreground/30",
+                    "group/card cursor-pointer gap-0 py-4 outline-none transition-colors hover:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring",
                     p.is_default && "border-amber-400/50 bg-amber-400/5",
                   )}
                 >
@@ -979,29 +993,34 @@ export default function LLMPage() {
                         ))}
                     </div>
 
-                    <div className="mt-1 flex gap-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="flex-1"
-                        disabled={p.is_default}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void activate(p.id, p.name);
-                        }}
-                      >
-                        {p.is_default ? t("card.active") : t("card.activate")}
-                      </Button>
+                    <div className="mt-1 flex items-center justify-between gap-2">
+                      {p.is_default ? (
+                        <span className="text-muted-foreground text-xs">{t("card.active")}</span>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="-ml-2 h-7 px-2 text-muted-foreground hover:text-foreground"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void activate(p.id, p.name);
+                          }}
+                        >
+                          <CheckIcon className="size-3.5" />
+                          {t("card.activate")}
+                        </Button>
+                      )}
                       <Button
                         size="icon"
-                        variant="outline"
+                        variant="ghost"
+                        className="size-7 text-muted-foreground opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 group-hover/card:opacity-100"
                         aria-label={t("card.deleteAria")}
                         onClick={(e) => {
                           e.stopPropagation();
                           void remove(p);
                         }}
                       >
-                        <Trash2Icon className="text-destructive" />
+                        <Trash2Icon className="size-3.5" />
                       </Button>
                     </div>
                   </CardContent>
@@ -1009,8 +1028,14 @@ export default function LLMPage() {
               );
             })}
             {profiles.length === 0 && (
-              <div className="col-span-full rounded-lg border border-dashed p-10 text-center text-muted-foreground text-sm">
-                {t("page.empty")}
+              <div className="col-span-full flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed py-16 text-center">
+                <CpuIcon className="size-6 text-muted-foreground" />
+                <p className="font-medium text-sm">{t("page.emptyTitle")}</p>
+                <p className="max-w-sm text-muted-foreground text-xs">{t("page.emptyDesc")}</p>
+                <Button size="sm" className="mt-2" onClick={() => openEditor(null)}>
+                  <PlusIcon data-icon="inline-start" />
+                  {t("page.emptyAction")}
+                </Button>
               </div>
             )}
           </div>

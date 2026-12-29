@@ -3341,6 +3341,14 @@
         "profiles": "模型配置",
         "retry": "重试与退避"
       },
+      "summary": {
+        "profiles": "{n} 个模型配置",
+        "poolOn": "轮询已开启",
+        "poolOff": "轮询已关闭"
+      },
+      "emptyTitle": "暂无模型配置",
+      "emptyDesc": "先注册智能体要用的 API 格式和模型。",
+      "emptyAction": "添加模型配置",
       "empty": "还没有模型配置，点击右上角「新建」创建第一个。",
       "toast": {
         "activated": "已激活：{name}",
