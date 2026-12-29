@@ -1145,5 +1145,10 @@ comportement d'attaque), #13 (choix du connecteur CMDB + système externe).
 (`intercept/prompt.go` gère les comptes de test) ; un champ d'entrée dédié =
 décision schéma/UI.
 **Options mineures** : #1 estimation USD, #4 signature cosign.
-**LAB requis** : #10, #11, #12.
+**LAB requis** : #10, #11, #12. _NB : l'infra de lab existe et est validée_
+(`docker-compose.lab.yml` → juice-shop/dvwa/bwapp/webgoat/mutillidae, `lab/up.sh`,
+6 scénarios `benchmark/scenarios/` dont `webgoat-idor`). Ce qui manque pour ces
+3 items n'est donc PAS le lab mais : le **lancer** (Docker ON + stack ARTEX +
+**clé LLM = dépense**) et, pour #10/#11, du **code** développé itérativement contre
+le lab (moteur de preuve, session authentifiée).
 **Déjà couvert** : #2, #3, #4 (checksums), #5, #6, #8, #1 (budget).
