@@ -34,3 +34,8 @@ unreachable with reasons), and the hop map + credential-use map are recorded.
   unless the RoE explicitly authorizes spray.
 - Never move through third-party/shared infrastructure not in scope.
 - Every hop is a footprint — keep them minimal and documented.
+
+## MITRE ATT&CK mapping
+Tactic: **Lateral Movement (TA0008)**.
+- T1021 Remote Services · T1550 Use Alternate Authentication Material
+- T1210 Exploitation of Remote Services · T1570 Lateral Tool Transfer

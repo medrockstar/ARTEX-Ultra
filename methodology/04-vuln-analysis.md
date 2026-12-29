@@ -34,3 +34,8 @@ ranked, and the top list is persisted with evidence for the exploitation phase.
 - Anything that could cause DoS (Zerologon, resource exhaustion) needs explicit
   authorization even if it is "just a check".
 - Unverifiable-but-likely candidates are still recorded — as candidates.
+
+## MITRE ATT&CK mapping
+Tactic: **Reconnaissance (TA0043)**.
+- T1595.002 Vulnerability Scanning · T1592 Gather Victim Host Information (software/version)
+- T1596 Search Open Technical Databases (CVE / exploit databases)

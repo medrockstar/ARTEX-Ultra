@@ -699,8 +699,13 @@ Decide→Act avec critère d'arrêt **qualitatif** (pas un compteur d'itération
   loopback toujours autorisés, runs non-attribués (taskID=0) autorisés,
   `ARTEX_SCOPE_ENFORCE=off` pour désactiver, wiring serveur (startup + début de
   task via HostsByTask), enforcement dans le Bash host-mode du sandbox.
-- [ ] (Méthodologie #1) WORKFLOW.md frontmatter format phases/tools/approval_required
-- [ ] (Méthodologie #2) rôles MITRE par phase + needs: (grants) par rôle
+- [~] (Méthodologie #1) WORKFLOW.md frontmatter phases/tools/approval_required —
+  le moteur `ask_methodology` (agent/methodology.go) impose déjà des phases
+  séquentielles + exit-notes, l'approbation passe par le sandbox/capture ; le
+  format frontmatter explicite reste un choix de design non tranché.
+- [x] (Méthodologie #2) MITRE par phase — **fait (29 déc)** : section « MITRE
+  ATT&CK mapping » ajoutée aux 10 docs `methodology/*.md` (tactique + techniques
+  Enterprise) + README. Le volet « needs:(grants) par rôle » reste ouvert (design).
 - [x] (Rapport) citations finding → tool call dans le rapport + rapport signé
 - [x] (Agent) wrapping anti-injection <artex:tool_result> des sorties d'outils
   — **fait** (`137c427`) : `agent/toolwrap.go` — chaque bloc texte de résultat
@@ -745,7 +750,11 @@ Decide→Act avec critère d'arrêt **qualitatif** (pas un compteur d'itération
   par scénario depuis `benchmark/results/*.json`, cross-checks
   success↔statut-confirmé, matched⊆all_findings, champs obligatoires,
   require_evidence, comparaison aux lignes publiées de scorecard.md.
-- [ ] (Threat-watch) refuter panel avant proposition d'exploitation d'un PoC
+- [x] (Threat-watch) refuter avant exploitation — **audité (29 déc)** : déjà
+  couvert par la discipline « skeptic / falsification vaut autant que
+  confirmation » du prompt (`agent/promptcatalog.go:47`) et la re-vérification
+  confirm/refute des observations négatives du planner (`agent/planner.go:315`).
+  Pas de panneau séparé à bâtir.
 
 ## NOTES TECHNIQUES POUR LES TESTS SUR INFRA RÉELLE
 
@@ -818,26 +827,34 @@ nuclei, sqlmap, hydra, metasploit…) derrière un seul point de connexion MCP.
   un seed figerait un chemin inexistant. Le reste du seed policy (never clobber)
   est inchangé.
 
-### 21. ☐ Minage Limbo0x01/osm (149⭐, Go, MIT) — idées portables
+### 21. ✅ Minage Limbo0x01/osm (149⭐, Go, MIT) — audité 29 déc
 Agent bug bounty terminal : recon, chasse, preuve avec canaries, sandbox bwrap.
-Idées candidates (à prioriser) :
-- [ ] **Moteur de preuve séparé du LLM** : vérification IDOR par double compte
-  test + valeurs canary uniques, replay-as-anonymous, auto-restore des champs
-  écrits ; XSS confirmé en headless Chrome ; SSRF via callback one-time.
-- [ ] **État persistant par cible** : target.json + notes.md + hosts.csv pour
-  reprendre une session où la précédente s'est arrêtée (complète experience
-  memory #11/#18).
-- [ ] **Scope comme contrôle réseau dur** : firewall permissive-only, DNS
-  résolu côté hôte avant chaque commande, rate-limit 429-aware avec lockout
-  detection (complète sandbox actuelle).
-- [ ] **Sweep post-chasse** : endpoints vus-mais-jamais-testés, endpoints où
-  seul l'objet d'autrui est retourné → leads ouverts auto-générés.
-- [ ] **Extraction JS/OpenAPI avec ranking d'intérêt** (accounts/money/file
-  d'abord) + probing de paths staff `{common}` (admin/users…).
-- [ ] **Boucle d'apprentissage** : après preuve, sauvegarde d'une « lesson »
-  masquée réinjectée à la prochaine chasse (complète experience memory).
+**Audit : 5 des 6 idées sont déjà implémentées dans ARTEX** — ne pas les
+rebâtir (duplication). Résidus notés ci-dessous.
+- [~] **Moteur de preuve séparé du LLM** : la boucle `verify_finding`
+  (agent/verify.go) + les playbooks par classe (`skills/vulnerability-playbooks/`)
+  couvrent déjà *la méthode* de preuve par vulnclass. Le volet moteur-live
+  (IDOR double-compte + canary auto-restore, XSS headless Chrome, SSRF callback
+  one-time) reste à bâtir mais exige une infra de lab/runtime pour être réel et
+  vérifiable → **différé (lab requis)**, pas fait à l'aveugle.
+- [x] **État persistant par cible** : couvert — le graphe d'exploration (assets
+  / findings / phases / scope) est persisté par task et rechargé à la reprise,
+  + la mémoire d'expérience cross-task. Un trio target.json/notes.md/hosts.csv
+  dupliquerait ça.
+- [x] **Scope comme contrôle réseau dur** : déjà fait (voir §20 ci-dessus :
+  `ARTEX_SCOPE_ENFORCE`, HostsByTask, enforcement sandbox Bash host-mode).
+- [x] **Sweep post-chasse** : couvert par `list_untested_assets` + le système de
+  coverage (assets vus-mais-non-testés dans le scope → leads). L'heuristique
+  « seul l'objet d'autrui retourné » (IDOR partiel) relève du moteur de preuve
+  ci-dessus (différé).
+- [x] **Extraction JS/OpenAPI** : couverte par `skills/api-recon/` (OpenAPI/
+  Swagger, résidus de schémas zod/yup, spider MPA, harvest statique + runtime).
+  Micro-résidu : ranking d'intérêt explicite (comptes/argent/fichiers d'abord) —
+  non ajouté (édition risquée d'un skill de 18K pour un gain mineur).
+- [x] **Boucle d'apprentissage** : couverte par `record_experience` /
+  `recall_experience` (agent/experience.go).
 - [ ] **Skills** candidates : `evidence-canary-verification`,
-  `recon-ownership-attribution`, `token-lean-agent-loop`.
+  `recon-ownership-attribution`, `token-lean-agent-loop` (non créés — idées).
 
 ### 22. ✅ Minage compétences offensive — 5 nouveaux skills
 **Terminé (cette session)** : minage de VoltAgent/awesome-claude-code-subagents

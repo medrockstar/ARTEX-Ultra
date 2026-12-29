@@ -34,3 +34,8 @@ If no foothold exists at all, this phase is legitimately skipped with that note.
   authorization; prefer safe-config exploits first.
 - Credential dumping is allowed only to the extent the RoE and data-handling
   rules permit — dump what you need, prove what you dumped, don't warehouse it.
+
+## MITRE ATT&CK mapping
+Tactic: **Privilege Escalation (TA0004)**.
+- T1068 Exploitation for Privilege Escalation · T1078 Valid Accounts
+- T1548 Abuse Elevation Control Mechanism · T1055 Process Injection

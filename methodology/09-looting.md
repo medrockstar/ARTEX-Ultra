@@ -34,3 +34,9 @@ take beyond the proof sample — and all evidence is packaged for reporting.
 - Never modify or delete production data; looting is read-only by default.
 - Anything discovered that looks like an *incident in progress* (not your doing)
   goes straight to the customer contact — stop and escalate.
+
+## MITRE ATT&CK mapping
+Tactics: **Collection (TA0009)** / **Credential Access (TA0006)** / **Exfiltration (TA0010)**.
+- T1005 Data from Local System · T1119 Automated Collection
+- T1003 OS Credential Dumping · T1552 Unsecured Credentials
+- T1041 Exfiltration Over C2 Channel

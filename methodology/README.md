@@ -60,3 +60,8 @@ constraint in `db/schema.sql`. To tailor the methodology for your organization:
   per-task rows are preserved; `EnsureTaskPhases` only inserts missing keys.
 - To extend the arsenal per phase, keep tool names aligned with what the
   deployment actually ships — see the per-phase "Tools to prefer" sections.
+
+Each phase doc ends with a **MITRE ATT&CK mapping** (tactic + representative
+Enterprise technique IDs); pre-engagement and reporting carry no ATT&CK coverage
+and say so. Map each confirmed finding to the technique(s) of the phase it was
+proven in so the client report carries ATT&CK IDs.

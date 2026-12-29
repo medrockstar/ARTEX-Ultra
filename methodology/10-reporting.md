@@ -33,3 +33,8 @@ documented, and the engagement is formally closed.
   referenced, not embedded.
 - The report is the engagement's legacy: inaccurate claims in it outlast the
   pain of double-checking them now.
+
+## MITRE ATT&CK mapping
+Reporting is not adversary behaviour, so it has no ATT&CK coverage. Map each
+confirmed finding to the technique(s) of the phase it was proven in (see that
+phase doc) so the client report carries ATT&CK technique IDs.

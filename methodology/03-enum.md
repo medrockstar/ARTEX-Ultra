@@ -35,3 +35,8 @@ vuln-analysis to consume.
 - Enumeration is the loudest phase — stick to the agreed windows and rates.
 - Do not run exploit-matching nmap scripts (`--script vuln/exploit`) yet.
 - Credentialed enumeration needs creds you were given or already obtained.
+
+## MITRE ATT&CK mapping
+Tactics: **Reconnaissance (TA0043)** / **Discovery (TA0007)**.
+- T1595.001 Scanning IP Blocks · T1595.002 Vulnerability Scanning
+- T1046 Network Service Discovery · T1087 Account Discovery

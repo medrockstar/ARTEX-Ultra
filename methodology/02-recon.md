@@ -29,3 +29,9 @@ facts before moving into hands-on enumeration.
   everything you record and reuse.
 - Rate-limit anything that queries third parties (crt.sh, CT logs) politely.
 - Never probe hosts that resolved ambiguously into out-of-scope ranges.
+
+## MITRE ATT&CK mapping
+Tactic: **Reconnaissance (TA0043)**.
+- T1595 Active Scanning · T1592 Gather Victim Host Information
+- T1589 Gather Victim Identity Information · T1590 Gather Victim Network Information
+- T1596 Search Open Technical Databases

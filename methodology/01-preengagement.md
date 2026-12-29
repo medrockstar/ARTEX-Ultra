@@ -32,3 +32,7 @@ Write all of this into the exit note — it is the engagement's mandate.
   abandoned" is not authorization.
 - If scope is ambiguous, STOP and ask; do not interpret in your own favor.
 - Destructive or availability-affecting techniques need explicit written opt-in.
+
+## MITRE ATT&CK mapping
+Pre-engagement precedes adversary behaviour — scoping, authorization, RoE — so
+it has no ATT&CK coverage. Record the authorization and scope, not techniques.
