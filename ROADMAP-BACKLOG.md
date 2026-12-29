@@ -325,6 +325,17 @@ Audit fait du mécanisme existant : `llm_profiles` en DB (db/schema.sql:388),
   embarqué » quand 404. Entrée sidebar + clés `roadmap.*` dans les 5 locales.
 - `HelpTip` (`8c8cd32`) branché sur la création de tâche (`e892be2`) :
   scope/intercept, chaîne LLM, règles d'interception.
+- **Passe visuelle complète (28–29 déc)** : Dashboard (`d455879`) — cartes
+  stats 2/3/5 colonnes, table scrollable, colonnes numériques alignées à
+  droite ; détail de tâche (`8c86138`) — spinner pendant le chargement, état
+  « introuvable » distinct ; liste de tâches (`04d62ee`) — états vides
+  actionnables (le premier ouvre le tiroir de création, le second réinitialise
+  les filtres), compteur de sélection en pastille ; LLM (`e6ac311`) — cartes
+  de profil au repos (« activer » en ghost, suppression au survol/focus),
+  état vide actionnable, compteur de profils + voyant de pool dans l'en-tête ;
+  Settings (`8d279ca`) — colonne plate regroupée sous trois règles
+  (« network exposure », « workload and isolation », « interface »), tuiles
+  d'icônes par carte.
 
 ### 17. ✅ Point d'accès universel pour brancher n'importe quelle IA — déjà construit, doc livrée (28 déc)
 Audit complet : le mécanisme existait à ~95%. CRUD profils complet
