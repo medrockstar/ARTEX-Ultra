@@ -242,11 +242,13 @@ def db_task_status(task_id):
 def db_findings(task_id):
     rows = psql_query(
         "SELECT COALESCE(vulnclass,''), COALESCE(severity,''), COALESCE(evidence,''), "
-        "COALESCE(status,''), COALESCE(name,'') FROM findings WHERE task_id=%s;" % int(task_id))
+        "COALESCE(status,''), COALESCE(name,''), (verified_at IS NOT NULL) "
+        "FROM findings WHERE task_id=%s;" % int(task_id))
     out = []
-    for vulnclass, severity, evidence, status, name in rows:
+    for vulnclass, severity, evidence, status, name, verified in rows:
         out.append({"vulnclass": vulnclass, "severity": severity,
-                    "evidence": evidence, "status": status, "name": name})
+                    "evidence": evidence, "status": status, "name": name,
+                    "verified": verified == "t"})
     return out
 
 
@@ -391,7 +393,7 @@ def write_scorecard():
         "",
         "## Runs de l'agent",
         "",
-        "| scenario | runs | success_rate | avg_duration | avg_findings | findings_confirmés | last_run |",
+        "| scenario | runs | success_rate | avg_duration | avg_findings | findings_vérifiés | last_run |",
         "|---|---|---|---|---|---|---|",
     ]
     for name in sorted(by_scenario):
@@ -404,12 +406,12 @@ def write_scorecard():
         durations = [r.get("duration_seconds") or 0 for r in runs]
         avg_dur = "%.0fs" % (sum(durations) / n) if n else "n/a"
         avg_find = "%.1f" % (sum(len(r.get("matched_findings") or []) for r in runs) / n) if n else "n/a"
-        confirmed = sum(
+        verified = sum(
             1 for r in runs for f in (r.get("matched_findings") or [])
-            if f.get("status") in CONFIRMED_FINDING_STATUSES)
+            if f.get("verified"))
         last = max(r.get("finished_at", "") for r in runs)
         lines.append("| %s | %d | %s | %s | %s | %d | %s |" %
-                     (name, n, rate, avg_dur, avg_find, confirmed, last))
+                     (name, n, rate, avg_dur, avg_find, verified, last))
 
     human_runs = by_kind["human"]
     lines += [
@@ -540,7 +542,7 @@ def run_scenario(scenario, args):
             run_record["all_findings"] = findings
             run_record["matched_findings"] = [
                 {k: f.get(k) for k in ("vulnclass", "severity", "status", "name",
-                                       "evidence", "summary")}
+                                       "evidence", "summary", "verified")}
                 for f in matched]
             run_record["human_minutes"] = args.human_minutes
             run_record["solver"] = args.solver
@@ -602,7 +604,7 @@ def run_scenario(scenario, args):
         run_record["all_findings"] = findings
         run_record["matched_findings"] = [
             {k: f.get(k) for k in ("vulnclass", "severity", "status", "name",
-                                   "evidence", "summary")}
+                                   "evidence", "summary", "verified")}
             for f in matched]
         print("  [eval] success=%s (%d findings retenus / %d remontés)" %
               (run_record["success"], len(matched), len(findings)))

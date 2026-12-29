@@ -159,7 +159,7 @@ def parse_scorecard():
             published[m.group(1)] = {
                 "runs": int(m.group(2)),
                 "success_rate": float(m.group(3)),
-                "confirmed": int(m.group(4)),
+                "verified": int(m.group(4)),
             }
     return published
 
@@ -207,8 +207,8 @@ def main():
             "success_rate": (100.0 * wins / n) if n else None,
             "avg_duration": (sum(durations) / n) if n else None,
             "avg_findings": (sum(len(r.get("matched_findings") or []) for r in runs) / n) if n else None,
-            "confirmed": sum(1 for r in runs for f in (r.get("matched_findings") or [])
-                             if f.get("status") in CONFIRMED_FINDING_STATUSES),
+            "verified": sum(1 for r in runs for f in (r.get("matched_findings") or [])
+                            if f.get("verified")),
             "last_run": max(r.get("finished_at", "") for r in runs),
         }
 
@@ -217,7 +217,7 @@ def main():
     for name, d in derived.items():
         if name in published:
             row = published[name]
-            for key in ("runs", "success_rate", "confirmed"):
+            for key in ("runs", "success_rate", "verified"):
                 if key in row and d[key] is not None and row[key] != d[key]:
                     mismatches.append("%s.%s: scorecard says %s, records say %s"
                                       % (name, key, row[key], d[key]))
@@ -229,8 +229,8 @@ def main():
 
     print("\n== Re-derived aggregates ==")
     for name, d in derived.items():
-        print("  %-24s runs=%d success=%s confirmed=%d last=%s" % (
-            name, d["runs"], d["success_rate"], d["confirmed"], d["last_run"]))
+        print("  %-24s runs=%d success=%s verified=%d last=%s" % (
+            name, d["runs"], d["success_rate"], d["verified"], d["last_run"]))
 
     if mismatches:
         print("\n== Scorecard mismatches ==")

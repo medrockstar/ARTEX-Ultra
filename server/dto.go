@@ -317,6 +317,7 @@ type FindingDTO struct {
 	Status    string `json:"status"`         // pending | in_progress | confirmed | resolved | fixed | false_positive | ignored | duplicate | risk_accepted
 	Summary   string `json:"summary"`
 	Evidence  string `json:"evidence"`
+	Verified  bool   `json:"verified"` // verify_finding set verified_at (closed-loop confirmed); independent of Status
 	Report    string `json:"report,omitempty"` // 详细报告(Markdown);仅详情接口返回,列表为空
 
 	IntentID        string            `json:"intent_id,omitempty"`
@@ -416,6 +417,7 @@ func findingDTOsForOwner(taskID, description string, in []*db.Node, meta map[int
 		if m, ok := meta[n.ID]; ok {
 			d.FindingID = i64s(m.ID)
 			d.Status = m.Status
+			d.Verified = m.Verified
 			d.TrafficCount = m.TrafficCount
 			d.Assets = findingAssetDTOs(m.AssetIDs, assets)
 		}
@@ -454,6 +456,7 @@ func findingFromDB(f *db.DBFinding, assets map[int64]*db.Asset) FindingDTO {
 		Status:    status,
 		Summary:   f.Summary,
 		Evidence:  f.Evidence,
+		Verified:  f.VerifiedAt != nil,
 		Report:    f.Report,
 		TS:        rfc3339(f.CreatedAt),
 	}
