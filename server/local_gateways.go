@@ -10,9 +10,10 @@ import (
 	"time"
 )
 
-// localGateway is a local OpenAI/Anthropic-compatible model router. The catalog
-// covers products with a stable loopback endpoint; users can still add any other
-// gateway as a normal custom profile.
+// localGateway is an OpenAI/Anthropic-compatible model router preset. Most are
+// local, with a stable loopback endpoint that gets probed; a few are cloud
+// providers (Cloud=true) that are never probed and only prefill a BaseURL
+// template. Users can still add any other gateway as a normal custom profile.
 type localGateway struct {
 	ID          string `json:"id"`
 	Name        string `json:"name"`
@@ -23,6 +24,13 @@ type localGateway struct {
 	DefaultPort int    `json:"default_port"`
 	Detected    bool   `json:"detected"`
 	ModelCount  int    `json:"model_count,omitempty"`
+	// Cloud marks a hosted provider: it carries no loopback port, is never
+	// probed (no outbound call, no key sent), and only prefills a BaseURL
+	// template the user completes.
+	Cloud bool `json:"cloud,omitempty"`
+	// Note tells the user how to finish wiring a cloud preset — what to replace
+	// and whether a gateway is required.
+	Note string `json:"note,omitempty"`
 }
 
 var localGatewayCatalog = func() []localGateway {
@@ -44,6 +52,17 @@ var localGatewayCatalog = func() []localGateway {
 		{ID: "open-webui", Name: "Open WebUI", Format: "openai", BaseURL: "http://127.0.0.1:3000/api", DocsURL: "https://docs.openwebui.com/getting-started/api-access/", DefaultPort: 3000},
 		{ID: "one-hub", Name: "One Hub", Format: "openai", BaseURL: "http://127.0.0.1:3000/v1", DocsURL: "https://github.com/Martial-Being/one-hub", DefaultPort: 3000},
 		{ID: "done-hub", Name: "Done Hub", Format: "openai", BaseURL: "http://127.0.0.1:3000/v1", DocsURL: "https://github.com/deanxv/done-hub", DefaultPort: 3000},
+		// Cloud providers: never probed (no loopback port, no key, no outbound call).
+		// Azure OpenAI's v1 API is OpenAI-compatible — key-based Bearer auth, no
+		// api-version — so format=openai reaches it directly against
+		// {resource}.openai.azure.com/openai/v1 once the resource and deployment
+		// name are filled in.
+		{ID: "azure-openai", Name: "Azure OpenAI", Format: "openai", BaseURL: "https://<resource>.openai.azure.com/openai/v1", ModelHint: "<deployment-name>", DocsURL: "https://learn.microsoft.com/azure/ai-foundry/openai/api-version-lifecycle", Cloud: true, Note: "v1 API: replace <resource> with your Azure OpenAI resource and set the model to your deployment name. Key-based Bearer auth, no api-version needed."},
+		// Bedrock has no OpenAI-native endpoint and needs AWS SigV4 (or its own
+		// /model/.../converse path), neither of which the engine signs. It is
+		// reached only through an OpenAI-compatible gateway, so the preset points
+		// at the gateway, not at bedrock-runtime.
+		{ID: "aws-bedrock", Name: "AWS Bedrock (via gateway)", Format: "openai", BaseURL: "http://127.0.0.1:4000/v1", ModelHint: "bedrock/anthropic.claude-3-5-sonnet-20240620-v1:0", DocsURL: "https://docs.litellm.ai/docs/providers/bedrock", Cloud: true, Note: "No native OpenAI endpoint: run an OpenAI-compatible gateway (LiteLLM or aws-samples/bedrock-access-gateway) configured for your AWS region. The engine cannot sign native SigV4 Bedrock calls."},
 	}
 }
 
@@ -54,6 +73,9 @@ func (s *Server) localGateways(w http.ResponseWriter, r *http.Request) {
 	client := &http.Client{Timeout: 700 * time.Millisecond}
 	var wg sync.WaitGroup
 	for i := range gateways {
+		if gateways[i].Cloud {
+			continue // never probe a cloud provider: no loopback, no key, no outbound call
+		}
 		wg.Add(1)
 		go func(g *localGateway) {
 			defer wg.Done()
