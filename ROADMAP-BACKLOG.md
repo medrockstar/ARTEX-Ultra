@@ -282,7 +282,7 @@ vrais runs humains (donnée humaine, pas du code).
 
 ## À FAIRE — PROCHAINE VAGUE (IA & connexions) ⬜
 
-### 16. ◑ IA spécialisée pentest au cœur du moteur
+### 16. ✅ IA spécialisée pentest au cœur du moteur — audit clôturé (29 déc)
 Audit fait du mécanisme existant : `llm_profiles` en DB (db/schema.sql:388),
 `server/local_gateways.go` (presets gateways locales + discovery, commit e71b3b3),
 `agent/provider.go`, spawn_task accepte un llm_profile par sous-tâche.
@@ -330,9 +330,20 @@ Audit fait du mécanisme existant : `llm_profiles` en DB (db/schema.sql:388),
    persistés ou matchés (noms de règles `[内置]`, seeds `builtinAgents`,
    `WHERE` de migration `legacy*`, marqueurs quota revendeurs, raisons
    d'approbation affichées par l'UI) et les payloads `writeErr`.
-**Reste à faire :**
-- Profils de prompts par RÔLE (recon/exploit/verify/report) si besoin affiné
-  au-delà des blocs de phase actuels
+**Audit (29 déc) — profils de prompts par rôle : inutile, NON implémenté à dessein.**
+Les blocs de phase couvrent déjà les 4 rôles (recon/exploit/verify/report), en
+plus fin et avec un état. Le pipeline PTES à 10 phases (preengagement → recon →
+enum → vuln-analysis → exploitation → post-exploit → privesc → lateral → looting
+→ reporting, `agent/methodology.go`) mappe les rôles : recon→recon/enum,
+exploit→exploitation…looting, verify→vuln-analysis + boucle `verify_finding`,
+report→reporting. `pentestBrainBlock` (`agent/worker.go:422`) et
+`pentestPlannerBlock` (`agent/planner.go:411`) injectent — pour le planner ET le
+worker — la phase courante, sa contrainte comportementale, le guide
+`methodology/<phase>.md` et la note de sortie de la phase précédente (continuité) ;
+l'avancement n'est possible que via `ask_methodology(action=advance)` avec un
+`exit_note` prouvant les critères de sortie. Un étage de « profils de rôle »
+statiques ne ferait que ré-encoder cela en plus grossier et sans état : pure
+indirection. Aucun code ajouté.
 
 ### 16bis. ✅ Page Roadmap + aide contextuelle UI (28 déc)
 - `GET /api/system/roadmap` (`server/roadmap.go` + test) : relit
