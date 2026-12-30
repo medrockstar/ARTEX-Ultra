@@ -100,6 +100,14 @@ func hostBashTool() actool.CoreTool {
 		Name: "Bash", Description: base.Description(), Prompt: base.Prompt(), Schema: base.InputSchema(),
 		Permissions: base.CheckPermissions,
 		Run: func(ctx context.Context, input json.RawMessage, tc *actool.ToolContext) (actool.Result, error) {
+			var cmd struct {
+				Command string `json:"command"`
+			}
+			if json.Unmarshal(input, &cmd) == nil {
+				if r := DestructiveRefusal(cmd.Command); r != "" {
+					return actool.Errorf(r), nil
+				}
+			}
 			if ScopeCheck != nil {
 				var in struct {
 					Command string `json:"command"`
@@ -138,6 +146,9 @@ func bashTool() actool.CoreTool {
 			}
 			if strings.TrimSpace(in.Command) == "" {
 				return actool.Errorf("Error: command is required"), nil
+			}
+			if r := DestructiveRefusal(in.Command); r != "" {
+				return actool.Errorf(r), nil
 			}
 			if in.RunInBackground {
 				return actool.Errorf("Error: background execution is disabled in sandbox mode"), nil

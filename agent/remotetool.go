@@ -64,6 +64,9 @@ func (t *ToolSet) remoteExec() actool.CoreTool {
 			if in.Executor == "" || in.Command == "" {
 				return actool.Errorf("executor and command are required"), nil
 			}
+			if r := sandbox.DestructiveRefusal(in.Command); r != "" {
+				return actool.Errorf(r), nil
+			}
 			// Resolve by name; include the available names in the error so the
 			// model can self-correct without another tool roundtrip.
 			execs, err := t.exec.RemoteExecutors()
