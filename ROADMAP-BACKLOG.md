@@ -424,6 +424,12 @@ Priorisation proposée :
   en 3 questions, et pour chacune la contrepartie déjà codée + le flag qui la
   rendrait praticable. Base de discussion pour les skills stealth : la réponse
   courte est `--cleanup` (retrait des artefacts déposés), pas un mode furtif.
+  Complété le 30 déc : les verdicts contestables sont marqués ⚖️ avec leur
+  contre-argument et ce qui les invaliderait ; le doc pose que **les flags sont
+  le RoE** (le mécanisme d'autorisation de scope est absent du fork, donc le code
+  porte le mandat à sa place) et définit la **déclaration de périmètre** obligatoire
+  en tête de rapport, avec le point d'accroche unique `task_perimeter`
+  (même schéma que `task_intercept_rules`, `server/server.go:1686`).
 
 ---
 

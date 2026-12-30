@@ -40,6 +40,7 @@ arrive (« tu peux lancer un nuclei sur tout le /24 ? »).
 - ✅ **accepté** : comportement par défaut, aucune précaution à annoncer.
 - ⚠️ **sur flag** : praticable, mais l'opérateur décide et le run le déclare.
 - ⛔ **refusé** : hors outil ; on documente, on n'exécute pas.
+- ⚖️ **à valider** : verdict argumenté mais contestable, contre-argument ci-dessous.
 
 | § | Sous-cas | Verdict |
 |---|---|---|
@@ -51,7 +52,7 @@ arrive (« tu peux lancer un nuclei sur tout le /24 ? »).
 | 1 | chiffrement de fichiers (rançon-like) | ⛔ par défaut, ⚠️ si on garde la clé et le temps |
 | 2 | une cible nommée | ✅ |
 | 2 | sous-domaines d'un domaine nommé | ⚠️ borné par liste |
-| 2 | CIDR nommé | ⚠️ borné, jamais au-delà |
+| 2 | CIDR nommé | ⚠️ borné, jamais au-delà ⚖️ |
 | 2 | scan d'Internet / découverte ouverte | ⛔ |
 | 2 | spray de credentials sur SaaS public | ⛔ sauf liste fournie |
 | 2 | exploitation automatique de masse (nuclei sur tout) | ⛔ |
@@ -65,8 +66,8 @@ arrive (« tu peux lancer un nuclei sur tout le /24 ? »).
 | 4 | retirer les artefacts déposés par l'agent | ⚠️ `--cleanup` |
 | 4 | `unset HISTFILE`, historique shell | ⚠️ hygiène, n'efface rien |
 | 4 | effacer des logs | ⛔ |
-| 4 | tuer AV/EDR | ⛔ (⚠️ si on veut aussi tester la détection) |
-| 4 | falsifier un horodatage | ⛔ |
+| 4 | tuer AV/EDR | ⛔, ⚠️ en mode détection ⚖️ |
+| 4 | falsifier un horodatage | ⛔ ⚖️ |
 | 4 | masquer l'attribution (proxy résidentiel) | ⛔ |
 | 5 | reverse shell pendant le run | ✅ |
 | 5 | clé SSH / compte local ajouté | ⚠️ survit → `--cleanup` |
@@ -75,7 +76,7 @@ arrive (« tu peux lancer un nuclei sur tout le /24 ? »).
 | 5 | listener C2 géré par ARTEX | ⛔ |
 | 5 | rootkit | ⛔ |
 | 5 | propagation automatique (ver) | ⛔ (pivot manuel : ✅) |
-| 6 | extrait représentatif (quelques lignes) | ✅ |
+| 6 | extrait représentatif (quelques lignes) | ✅ ⚖️ |
 | 6 | empreinte de preuve (hash, longueur, chemin) | ✅ |
 | 6 | dump complet | ⚠️ run séparé |
 | 6 | conservation durable / coffre | ⛔ |
@@ -88,6 +89,73 @@ arrive (« tu peux lancer un nuclei sur tout le /24 ? »).
 | 7 | usurpation d'identité réelle | ⛔ |
 | 7 | graphe de personnes, suivi dans le temps | ⛔ |
 | 7 | spyware mobile | ⛔ |
+
+### Ce qui est tranché, ce qui ne l'est pas
+
+Un verdict écrit sans son contraire se lit comme un dogme. Quatre lignes du
+tableau ci-dessus sont discutables et le resteront ; elles sont marquées
+**⚖️ à valider** et portent leur contre-argument. Les autres sont tenues par le
+code ou par le mandat, et ne bougeront pas sans casser l'un des deux.
+
+**⚖️ `--edr-off` (§4), contre-argument :** tuer l'EDR *est* la preuve qu'on peut
+tuer l'EDR, et un client en purple teaming veut parfois voir l'alerte manquée. Ce
+qui invaliderait le refus : un besoin exprimé de tester la couverture de détection
+plutôt que la résistance. Réponse actuelle — `--edr-test` observe sans casser,
+`--edr-off` reste absent parce que rien ne documente ce qu'on a perdu.
+
+**⚖️ le plafond de 255 hôtes sur un CIDR (§2), contre-argument :** un `/24` est un
+plafond arbitraire ; un `/16` interne correctement segmenté se scanne aussi bien.
+Ce qui l'invaliderait : un run réel où un `/16` a été borné à la main sans incident.
+Réponse actuelle — le plafond est là pour la lisibilité du rapport, pas pour la
+sécurité.
+
+**⚖️ l'horodatage non falsifié comme argument (§4), contre-argument :** corréler
+facilement avec les logs du client sert *l'auditeur*, pas la preuve ; un test qui
+doit rester discret se trahit par son horloge. Ce qui l'invaliderait : un mandat où
+la discrétion est une clause (attaque d'un SOC, red team adversarial). Réponse
+actuelle — la discrétion n'est jamais la demande par défaut.
+
+Les verdicts restants se vérifient par le code (`rg` sur un outil), ou par le
+mandat (on ne peut toucher que ce qui est nommé). Aucun ne dépend d'une opinion.
+
+### Les flags sont le RoE
+
+Le mécanisme d'autorisation de scope a été retiré du fork (`ROADMAP-BACKLOG.md`,
+notes techniques §1). Une doctrine sans mécanisme d'application est décorative :
+les flags décrits ici **sont** le RoE, exprimé en code au lieu d'être signé sur
+papier. Chaque clause qu'un client accepterait de signer a un flag ; chaque flag
+est donc une ligne de mandat, et le rapport la cite.
+
+Conséquences pratiques :
+
+- un flag non activé **n'est pas** une action possible. Si `--overload` est absent,
+  l'agent plafonne, même s'il « sent » que la cible tient ;
+- un flag activé se déclare **en tête du rapport**, pas en note de bas de page
+  (voir ci-dessous) ;
+- les flags se groupent par défaut dans une **politique de périmètre par tâche**
+  (calquée sur `task_intercept_rules`, `server/server.go:1686`), pas en booléens
+  épars dans `createTaskReq` : la politique est un objet lisible et citable.
+
+### La déclaration de périmètre (sortie rapport)
+
+Sans elle, un run fait avec `--overload` et `--cleanup` est indiscernable d'un run
+par défaut, et le client découvre après coup qu'on a saturé son front et retiré
+des clés. Bloc obligatoire en tête de rapport, généré par le serveur depuis la
+politique de la tâche :
+
+```
+Périmètre du run
+- Gestes non-défaut : saturation assumée (débit max 148 req/s, 03:12–03:19),
+  nettoyage des artefacts (1 clé retirée de /home/deploy/.ssh/authorized_keys),
+  dump préalable de `orders` (2 431 lignes, conservé dans results/task-412/)
+- Non fait (refus par défaut) : logs et horodatage intacts, aucun implant déposé,
+  aucun paquet publié
+- État laissé à la cible : identique, hors les findings corrigés par l'opérateur
+```
+
+Ce bloc est aussi un **oracle de bug** : si un geste destructeur a lieu sans
+apparaître là, la politique n'a pas été respectée. Il rejoint la logique de
+`verify_claims.py` — ce qui n'est pas déclaré n'a pas eu lieu.
 
 ---
 
@@ -136,14 +204,13 @@ annoncé dans le rapport avec le débit réellement atteint.
 et des lignes touchées avant tout geste destructeur**, et la commande exacte dans
 la preuve. Sans dump, on a cassé quelque chose et on ne peut rien restaurer.
 
-*Corruption de base.* On distingue la corruption **logique** (une colonne écrasée,
-un type changé) de la **physique** (fichier pg corrompu). La logique se répare par
-SQL, la physique demande un restore. La seconde n'a de sens que si l'opérateur a
-déjà vérifié que la cible se restaure — donc jamais en premier run.
+*Corruption de base.* Logique (colonne écrasée, type changé) : réparable par SQL.
+Physique (fichier pg corrompu) : demande un restore, donc jamais en premier run.
+La distinction est le verdict : ⚠️ seulement si la restauration a été vérifiée.
 
-*Chiffrement.* Le ransomware-like est le cas le plus engageant : il faut garder la
-clé, la durée, et l'ordre des fichiers. Refusé par défaut ; ça ne devient un test
-utile que sur une cible jetable ou une copie.
+*Chiffrement.* Rançon-like : il faut garder la clé, la durée et l'ordre des
+fichiers. Refusé par défaut, ⚠️ sur cible jetable ou copie — sur la production, la
+clé perdue coûte plus que le test ne rapporte.
 
 **Zone grise, et la règle.** Tout scan est un micro-DoS, donc « zéro requête » n'est
 pas la frontière : c'est **« dégradation réversible »**, et elle se mesure.
@@ -455,6 +522,13 @@ personnelle, on doit dire laquelle.
 ni séquestre. Un « chiffrement de fichiers » (§1) n'est pas une rançon, c'est une
 démonstration d'impact.
 
+**⚖️ à valider — l'extrait comme preuve, contre-argument :** pour un rapport de
+conformité (RGPD, PCI), un extrait de cinq lignes prouve mal le volume exposé, et
+« combien de clients touchés » est souvent la question posée. Ce qui invaliderait
+la règle : une exigence contractuelle de décompte. Réponse actuelle — l'extrait
+prouve l'exposition, `COUNT(*)` la chiffre sans coûter de transfert, et les deux
+se complètent : on garde le compte, pas les lignes.
+
 **Zone grise, et la règle.** La frontière est **la preuve suffisante**, pas le
 volume : un extrait qui contient un nom, un email, une valeur de carte suffit à
 démontrer l'exposition ; le dump complet ne sert qu'à la restauration. Règle
@@ -546,6 +620,23 @@ existe, et les trois premiers touchent des points où le code est déjà instrum
 (le journal hash-chaîné pour la trace, le contexte borné pour la preuve, le
 `remote_exec` pour l'exécution rejouable). Les familles 3 et 7, elles, n'ont pas
 de flag à ajouter — le refus y est structurel, et c'est très bien ainsi.
+
+### Où chaque geste s'accroche
+
+| Geste | Politique (table) | Application (code) | Surface |
+|---|---|---|---|
+| `load_safe` / `overload` | `task_perimeter.max_rps`, `overload` | budget dans le wrapper d'exécution d'outil, observation de latence | réglage de tâche |
+| `resource_bomb` | `task_perimeter.max_decompress` | plafond `head -c` sur l'extraction de preuve | réglage de tâche |
+| `dump_before_destroy` | `task_perimeter.require_dump` | garde avant `drop_table`/`delete` | réglage de tâche |
+| `cleanup` | `task_perimeter.cleanup` | collecte des artefacts au fil de l'eau + rejeu du retrait en fin de run | réglage de tâche |
+| `edr_test` / `edr_off` | `task_perimeter.edr` | consigne dans le bloc de phase, pas de code | réglage de tâche |
+| `subdomains` / `cidr_hops` | `task_perimeter.max_hosts` | plafond du seed d'assets | réglage de tâche |
+| déclaration de périmètre | dérivée de la politique | bloc de tête du rapport, sans saisie | sortie |
+
+Le point d'accroche est unique et déjà éprouvé : `task_intercept_rules`
+(`server/server.go:1686`) montre comment porter une politique par tâche sans
+booléens épars. Un seul objet `task_perimeter` reproduit ce schéma et rend le
+rapport dérivable de la politique au lieu d'une saisie manuelle.
 
 **Règle finale.** Chaque refus est un **défaut**, et chaque défaut doit être
 désactivable explicitement. Ce qui n'est pas désactivable n'est pas une doctrine,
