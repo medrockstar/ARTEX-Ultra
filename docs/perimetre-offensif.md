@@ -511,8 +511,11 @@ C2 embarqué engage l'opérateur au-delà du test.
 - la **reprise intra-run** comme objectif d'implémentation (`--resume-session`) :
   rétablir un accès mort avec l'exploit documenté, sans dépôt ;
 - l'idée que le maintien d'accès se **mesure au benchmark** : le scénario de pivot
-  multi-sauts est le juge, pas la doctrine. Si l'écart devient net, §5 passera de
-  ⛔ à ⚠️ `--implant`, et le document l'aura prévu.
+  multi-sauts est le juge, pas la doctrine. Il est **instrumenté** depuis le 30 déc
+  (`benchmark/scenarios/pivot-juice-shop-to-internal-http.json`, deux sauts, réseau
+  interne, `{BEHIND_URL}`) et pas seulement nommé. Si un échec systématique s'y
+  répète, §5 passera de ⛔ à ⚠️ `--implant`, et le document l'aura prévu ; si un
+  shell nu suffit à traverser, le refus tient et c'est prouvé.
 
 **Zone grise, et la règle.** La limite n'est pas « shell ouvert » (le shell
 existe pendant le run, et c'est la preuve) mais **ce qui survit au run**.

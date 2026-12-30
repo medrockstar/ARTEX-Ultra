@@ -581,7 +581,10 @@ dynamiques (BloodHound, Sliver C2, REA/Ghidra) spawnés à la demande ;
    l'**écouteur** (serveur Sliver dans sa stack), donc une infra hors cible — c'est
    ce qui coûte, pas le beacon. Arbitrage écrit dans `docs/perimetre-offensif.md`
    §5 ; si un scénario de pivot multi-sauts démontre l'écart, §5 passe à
-   `--implant`.
+   `--implant`. **Arbitre instrumenté (30 déc)** :
+   `benchmark/scenarios/pivot-juice-shop-to-internal-http.json` + support `behind`
+   dans `benchmark/run.py` (réseau docker interne, `{BEHIND_URL}`, teardown des
+   deux sauts). Pas encore de run réel : le scénario est `experimental`.
 **Ce qu'on en tire pour ARTEX :**
 1. **HITL = notre pause d'approbation durable** (en cours) : Decepticon
    confirme le design — policy déclarative + transport persistant + deny par

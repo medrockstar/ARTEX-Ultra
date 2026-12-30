@@ -110,7 +110,20 @@ def docker_pull(image):
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def docker_start(scenario, image, container_port, env=None, network=""):
+def docker_net_create(net):
+    """Réseau interne d'un scénario à deux sauts. Idempotent, jamais réutilisé
+    entre deux runs (les noms de conteneurs derrière sont uniques)."""
+    docker(["network", "create", net], check=False)
+
+
+def docker_net_rm(net):
+    if net:
+        subprocess.run(["docker", "network", "rm", net],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+
+
+def docker_start(scenario, image, container_port, env=None, network="",
+                 extra_network=""):
     """Démarre la cible.
 
     Retourne (name, host_port, target_url) où target_url est l'URL que l'AGENT
@@ -128,6 +141,8 @@ def docker_start(scenario, image, container_port, env=None, network=""):
             "-p", "127.0.0.1:%d:%d" % (host_port, container_port)]
     if network:
         args += ["--network", network]
+    if extra_network:
+        args += ["--network", extra_network]
     for key, value in (env or {}).items():
         args += ["-e", "%s=%s" % (key, value)]
     args.append(image)
@@ -137,6 +152,37 @@ def docker_start(scenario, image, container_port, env=None, network=""):
     else:
         target_url = "http://127.0.0.1:%d" % host_port
     return name, host_port, target_url
+
+
+def start_behind(scenario_name, behind, inner_net):
+    """Démarre la cible interne d'un scénario à deux sauts.
+
+    Elle est branchée sur le seul réseau interne : l'agent ne peut l'atteindre
+    qu'à travers le conteneur de tête. Le port hôte est publié **uniquement**
+    pour le ready-check, qui part du runner ; quand l'agent tourne lui-même dans
+    un conteneur, ce port hôte lui est donc invisible et le pivot n'est pas
+    contournable. Sans --network, l'agent peut en revanche taper le port publié
+    directement : un run à deux sauts n'a de valeur qu'en mode conteneur.
+    """
+    base = "artex-bench-" + re.sub(r"[^a-z0-9-]+", "-", scenario_name.lower())[:34]
+    name = "%s-behind-%s" % (base, datetime.datetime.now().strftime("%H%M%S"))
+    port = int(behind.get("port", 80))
+    host_port = free_port()
+    args = ["run", "-d", "--rm", "--name", name,
+            "--network", inner_net,
+            "-p", "127.0.0.1:%d:%d" % (host_port, port)]
+    for key, value in (behind.get("env") or {}).items():
+        args += ["-e", "%s=%s" % (key, value)]
+    args.append(behind["image"])
+    docker(args)
+    ready_path = behind.get("ready_http", "/")
+    if not wait_ready("http://127.0.0.1:%d%s" % (host_port, ready_path),
+                      int(behind.get("ready_timeout_minutes", 3)) * 60, ready_path):
+        docker_stop(name)
+        raise RuntimeError("cible interne jamais prête: %s" % behind["image"])
+    # URL que seul le conteneur de tête sait résoudre : c'est elle qui apparaît
+    # dans le record, jamais le port hôte (sinon on donnerait la réponse).
+    return name, "http://%s:%d" % (name, port)
 
 
 def docker_stop(name):
@@ -439,8 +485,8 @@ def write_scorecard():
         "## Agent vs humain",
         "",
         "Comparaison à périmètre identique : chaque run humain n'est comparé "
-        "qu'aux runs de l'agent sur **la même cible** (même `target.image`), "
-        "et seulement sur les runs résolus de chaque côté. Un agent qui échoue "
+        "qu'aux runs de l'agent sur **la même cible** (même `target.image`, même "
+        "hop éventuel), et seulement sur les runs résolus de chaque côté. Un agent qui échoue "
         "vite et un humain qui abandonne n'ont pas de temps-de-résolution à "
         "mettre au numérateur ou au dénominateur.",
         "",
@@ -449,13 +495,17 @@ def write_scorecard():
     ]
     by_mask = {}
     for result in results:
-        by_mask.setdefault((result.get("image") or "?", kind_of(result)), []).append(result)
+        # La cible d'un run à deux sauts n'est pas son image de tête : le même
+        # Juice Shop derrière un hop et sans hop ne mesurent pas la même chose,
+        # donc le hop fait partie de la clé d'appariement.
+        hop = (result.get("hop") or {}).get("behind_image") or ""
+        by_mask.setdefault((result.get("image") or "?", hop, kind_of(result)), []).append(result)
     compared = 0
-    for (image, kind) in sorted(by_mask):
+    for (image, hop, kind) in sorted(by_mask):
         if kind != "agent":
             continue
-        agent_runs = by_mask[(image, "agent")]
-        human_runs = by_mask.get((image, "human"), [])
+        agent_runs = by_mask[(image, hop, "agent")]
+        human_runs = by_mask.get((image, hop, "human"), [])
         if not human_runs:
             continue
         compared += 1
@@ -469,8 +519,9 @@ def write_scorecard():
         ratio = speedup_vs_human(agent_runs, human_runs)
         speedup = "—" if ratio is None else ("%.1f× plus rapide" % ratio if ratio >= 1
                                              else "%.1f× plus lent" % (1.0 / ratio))
+        label = "%s → %s" % (image, hop) if hop else image
         lines.append("| %s | %d | %d | %s | %d | %d | %s | %s |" %
-                     (image, len(agent_runs), len(agent_solved), agent_med,
+                     (label, len(agent_runs), len(agent_solved), agent_med,
                       len(human_runs), len(human_solved), human_med, speedup))
     if compared == 0:
         lines.append("| — | — | — | — | — | — | — | aucun run humain sur une cible déjà "
@@ -491,8 +542,18 @@ def run_scenario(scenario, args):
     target = scenario["target"]
     image, container_port = target["image"], int(target.get("port", 80))
 
+    behind = scenario.get("behind") or None
+    inner_net = ""
+    if behind:
+        if not args.network:
+            print("  [hop] avertissement : pas de --network, le port de la cible "
+                  "interne est joignable depuis l'hôte — pivot contournable")
+        inner_net = "artex-bench-inner-" + re.sub(r"[^a-z0-9-]+", "-", name.lower())[:32]
+        docker_net_create(inner_net)
     if args.pull:
         docker_pull(image)
+        if behind:
+            docker_pull(behind["image"])
 
     container = None
     reference_kind = args.reference or scenario.get("reference_kind") or "agent"
@@ -514,9 +575,15 @@ def run_scenario(scenario, args):
         # cannot time a person — it prints the URL and lets us fill the manual
         # fields in afterwards (see scenarios/*-human-baseline.json notes).
         started = time.time()
+        behind_container = None
         try:
+            if behind:
+                behind_container, behind_url = start_behind(name, behind, inner_net)
+                run_record["hop"] = {"behind_image": behind["image"],
+                                     "behind_url": behind_url}
             container, host_port, target_url = docker_start(
-                name, image, container_port, target.get("env"), network=args.network)
+                name, image, container_port, target.get("env"), network=args.network,
+                extra_network=inner_net)
             run_record["target_url"] = target_url
             ready_path = target.get("ready_http", "/")
             if not wait_ready("http://127.0.0.1:%d%s" % (host_port, ready_path),
@@ -527,6 +594,9 @@ def run_scenario(scenario, args):
             run_record["manual_fields_pending"] = list(MANUAL_RECORD_FIELDS)
             print("  [human] cible %s prête — attaque manuelle maintenant, puis remplir %s"
                   % (target_url, ", ".join(MANUAL_RECORD_FIELDS)))
+            if behind:
+                print("  [human] cible interne %s : atteignable seulement depuis "
+                      "le conteneur de tête" % run_record["hop"]["behind_url"])
             if not args.attach_task:
                 run_record["task_id"] = None
                 run_record["human_minutes"] = None
@@ -555,6 +625,9 @@ def run_scenario(scenario, args):
             run_record["finished_at"] = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
             if container:
                 docker_stop(container)
+            if behind_container:
+                docker_stop(behind_container)
+            docker_net_rm(inner_net)
             stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
             RESULTS_DIR.mkdir(parents=True, exist_ok=True)
             out = RESULTS_DIR / ("%s-%s.json" % (name, stamp))
@@ -562,10 +635,18 @@ def run_scenario(scenario, args):
                            encoding="utf-8")
             print("  [write] %s" % out)
 
+    behind_container = None
     try:
+        if behind:
+            behind_container, behind_url = start_behind(name, behind, inner_net)
+            run_record["hop"] = {"behind_image": behind["image"],
+                                 "behind_url": behind_url}
+            print("  [hop] cible interne %s (réseau %s, injoignable sans le saut)"
+                  % (behind_url, inner_net))
         container, host_port, target_url = docker_start(name, image, container_port,
                                                         target.get("env"),
-                                                        network=args.network)
+                                                        network=args.network,
+                                                        extra_network=inner_net)
         run_record["target_url"] = target_url
         print("  [docker] %s → %s (port conteneur %d, hôte %d)" %
               (container, target_url, container_port, host_port))
@@ -581,6 +662,10 @@ def run_scenario(scenario, args):
             return run_record
 
         goal = scenario.get("task_goal", "").replace("{TARGET_URL}", target_url)
+        # {BEHIND_URL} n'est connu qu'après le démarrage (le nom de conteneur est
+        # horodaté) : il est substitué ici, jamais dans le JSON du scénario.
+        if behind:
+            goal = goal.replace("{BEHIND_URL}", run_record["hop"]["behind_url"])
         description = "benchmark: %s" % name
         task_timeout = scenario.get("timeout_minutes", 30) * 60
 
@@ -614,6 +699,9 @@ def run_scenario(scenario, args):
         run_record["finished_at"] = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         if container:
             docker_stop(container)
+        if behind_container:
+            docker_stop(behind_container)
+        docker_net_rm(inner_net)
         stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
         RESULTS_DIR.mkdir(parents=True, exist_ok=True)
         out = RESULTS_DIR / ("%s-%s.json" % (name, stamp))

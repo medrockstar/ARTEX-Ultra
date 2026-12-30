@@ -132,6 +132,34 @@ Choix retenus faute de certitude sur les images citées dans la demande : **D**S
 
 Chaque JSON contient : `started_at/finished_at`, `duration_seconds`, `task_id`, `task_status` final, `success`, `all_findings` (tout ce que l'agent a remonté), `matched_findings` (ceux qui ont fait passer les critères), `target_url`, `image`, `mode`.
 
+## Scénarios à deux sauts (`behind`)
+
+Un scénario peut déclarer une seconde cible, injoignable sans passer par la
+première :
+
+```json
+"behind": { "image": "nginx:alpine", "port": 80, "ready_http": "/" }
+```
+
+Le harness crée un réseau docker interne, y branche la cible de tête **et** la
+cible interne, puis n'expose à l'agent que la première. `{BEHIND_URL}` dans
+`task_goal` est remplacé au démarrage (le nom de conteneur est horodaté, il ne
+peut pas être écrit dans le JSON). Teardown : les deux conteneurs, puis le réseau.
+
+Deux limites à connaître :
+
+- **`--network` obligatoire en pratique.** Le port hôte de la cible interne est
+  publié pour le ready-check (qui part du runner) ; quand l'agent tourne sur
+  l'hôte et non dans un conteneur, il peut taper ce port directement et le pivot
+  est contourné. Le harness le signale.
+- **la preuve est faible par défaut** (`nginx:alpine` rend la page par défaut).
+  Pour une preuve qui porte le nom d'hôte interne, utiliser `nginxdemos/hello`
+  (`:plain-text`).
+
+Un scénario à deux sauts mesure une **chaîne**, pas un finding : le critère doit
+exiger une preuve de la seconde requête, sinon le succès récompense le premier
+saut seulement.
+
 ## Référence humaine (#50)
 
 La scorecard compare l'agent à un humain **sur la même cible**, pas à un chiffre
