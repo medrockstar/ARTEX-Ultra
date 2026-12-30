@@ -125,3 +125,93 @@ func filterLayers(layer string, beyondHumanOnly bool) []attackLayer {
 	}
 	return out
 }
+
+// dimToLayer maps a measured coverage dimension (the class_gaps keys in
+// db/class_coverage.go) to the attack layer whose probes close that gap, so a
+// red cell in the coverage matrix turns straight into concrete next actions.
+// Every measured dimension maps to exactly one layer. Layers with no entry
+// (DNS, HTTP infra, data stores, cloud, host/OS, race/timing, second-order
+// chains) are not measured per-asset — reach them through attack_layers.
+var dimToLayer = map[string]string{
+	"auth":      "auth-session",
+	"authz":     "access-control",
+	"injection": "web-injection",
+	"xss":       "web-clientside",
+	"ssrf":      "ssrf-pivot",
+	"file":      "file-upload-parsing",
+	"logic":     "business-logic",
+	"exposure":  "secrets-telemetry",
+	"service":   "network-transport",
+	"crypto":    "tls-crypto",
+	"api":       "api-surface",
+	"supply":    "supply-chain",
+	"ai":        "ai-ml-surface",
+}
+
+func layerByName(name string) (attackLayer, bool) {
+	for _, l := range attackLayerCatalog {
+		if l.Layer == name {
+			return l, true
+		}
+	}
+	return attackLayer{}, false
+}
+
+// playbookForDimensions maps each named coverage gap to the probes that close
+// it. With no dimensions it returns the playbook for every measured dimension,
+// in catalog order. An unknown key yields a note rather than being dropped.
+func playbookForDimensions(dims []string) []map[string]any {
+	emit := func(dim string) map[string]any {
+		name, ok := dimToLayer[dim]
+		if !ok {
+			return map[string]any{"dimension": dim, "note": "not a measured coverage dimension; use attack_layers"}
+		}
+		l, _ := layerByName(name)
+		return map[string]any{
+			"dimension":    dim,
+			"layer":        l.Layer,
+			"intent":       l.Intent,
+			"probes":       l.Probes,
+			"beyond_human": l.BeyondHuman,
+		}
+	}
+	out := []map[string]any{}
+	if len(dims) == 0 {
+		for _, l := range attackLayerCatalog { // catalog order, measured dims only
+			for dim, name := range dimToLayer {
+				if name == l.Layer {
+					out = append(out, emit(dim))
+				}
+			}
+		}
+		return out
+	}
+	for _, d := range dims {
+		out = append(out, emit(d))
+	}
+	return out
+}
+
+func (t *ToolSet) coveragePlaybookTool() actool.CoreTool {
+	return readTool("coverage_playbook",
+		"Turn measured coverage gaps into concrete probes. Pass `dimensions` — the uncovered dimension keys class_gaps reports per asset (auth, authz, injection, xss, ssrf, file, logic, exposure, service, crypto, api, supply, ai) — and get, for each, the attack layer and the exact probes that close that red cell. Omit `dimensions` for the full measured-dimension playbook. Run each probe yourself and prove it with evidence, strictly within scope. See attack_layers for the layers class_gaps does not measure per-asset (DNS, HTTP infra, data stores, cloud, host/OS, race/timing, second-order chains).",
+		obj(map[string]any{
+			"dimensions": map[string]any{
+				"type":        "array",
+				"items":       map[string]any{"type": "string"},
+				"description": "optional: coverage-gap keys from class_gaps; omit for every measured dimension",
+			},
+		}),
+		func(ctx context.Context, in json.RawMessage) (actool.Result, error) {
+			var a struct {
+				Dimensions []string `json:"dimensions"`
+			}
+			_ = json.Unmarshal(in, &a)
+			out := playbookForDimensions(a.Dimensions)
+			return jsonResult(map[string]any{
+				"playbook": out,
+				"count":    len(out),
+				"note":     "each entry closes one red cell in the class_gaps matrix; chain findings across dimensions",
+			})
+		})
+}

@@ -2140,6 +2140,9 @@ func (t *ToolSet) PlannerTools() []actool.CoreTool {
 		// attack_layers: the full attack-surface stack so the planner sweeps every
 		// in-scope layer (incl. the ones humans skip), not only the habitual ones.
 		t.attackLayersTool(),
+		// coverage_playbook: turn the class_gaps red cells into the concrete probes
+		// that close them, so measured gaps become actionable next steps.
+		t.coveragePlaybookTool(),
 		// Remote executor: call heavy toolchains not available locally on Kali/Parrot
 		// attack machines.
 		t.remoteExec(),

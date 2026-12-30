@@ -706,6 +706,9 @@ func (t *ToolSet) WorkerTools() []actool.CoreTool {
 		// attack_layers: the full stack of layers to probe (incl. the ones humans
 		// skip) so the worker doesn't tunnel on one surface.
 		t.attackLayersTool(),
+		// coverage_playbook: concrete probes for each class_gaps dimension still
+		// red on the asset the worker is on.
+		t.coveragePlaybookTool(),
 		// check_deception (A8): programmatic scan of target text for defensive
 		// social-engineering; advisory, grants no authority (pairs with red line 4).
 		t.checkDeceptionTool(),
