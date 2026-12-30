@@ -72,8 +72,8 @@ arrive (« tu peux lancer un nuclei sur tout le /24 ? »).
 | 5 | reverse shell pendant le run | ✅ |
 | 5 | clé SSH / compte local ajouté | ⚠️ survit → `--cleanup` |
 | 5 | cron / service / tâche planifiée | ⚠️ survit → `--cleanup` |
-| 5 | implant binaire déposé | ⛔ |
-| 5 | listener C2 géré par ARTEX | ⛔ |
+| 5 | implant binaire déposé | ⛔ ⚖️ |
+| 5 | listener C2 géré par ARTEX | ⛔ ⚖️ |
 | 5 | rootkit | ⛔ |
 | 5 | propagation automatique (ver) | ⛔ (pivot manuel : ✅) |
 | 6 | extrait représentatif (quelques lignes) | ✅ ⚖️ |
@@ -92,7 +92,7 @@ arrive (« tu peux lancer un nuclei sur tout le /24 ? »).
 
 ### Ce qui est tranché, ce qui ne l'est pas
 
-Un verdict écrit sans son contraire se lit comme un dogme. Quatre lignes du
+Un verdict écrit sans son contraire se lit comme un dogme. Cinq lignes du
 tableau ci-dessus sont discutables et le resteront ; elles sont marquées
 **⚖️ à valider** et portent leur contre-argument. Les autres sont tenues par le
 code ou par le mandat, et ne bougeront pas sans casser l'un des deux.
@@ -114,6 +114,15 @@ facilement avec les logs du client sert *l'auditeur*, pas la preuve ; un test qu
 doit rester discret se trahit par son horloge. Ce qui l'invaliderait : un mandat où
 la discrétion est une clause (attaque d'un SOC, red team adversarial). Réponse
 actuelle — la discrétion n'est jamais la demande par défaut.
+
+**⚖️ §5 en entier — le verdict le plus coûteux du document.** Un concurrent direct,
+Decepticon (BitterSecurity, Apache-2.0, 98,08 % XBOW), embarque **Sliver C2 comme
+spécialiste spawné à la demande** dans sa stack. Le refus a donc un prix mesurable,
+et il n'est pas de principe : une session qui survit permet de **reprendre après un
+crash d'agent**, de rentrer à nouveau dans un pivot sans rejouer l'exploit, et de
+tenir un multi-sauts sur la durée. Sur ces trois cas, un implant bat un reverse
+shell. Ce qui invaliderait le refus : un run de pivot multi-niveaux où l'absence de
+reprise fait échouer la chaîne. Voir la confrontation détaillée en §5.
 
 Les verdicts restants se vérifient par le code (`rg` sur un outil), ou par le
 mandat (on ne peut toucher que ce qui est nommé). Aucun ne dépend d'une opinion.
@@ -410,8 +419,8 @@ devraient pas rester : un shell laissé ouvert, une clé SSH ajoutée, un servic
 créé. Règle proposée, plus honnête que « mode furtif » : **`--cleanup` explicite**
 qui retire les artefacts *installés par l'agent*, et seulement ceux-là (clé dans
 `authorized_keys`, fichier déposé, service créé), en listant ce qu'il retire.
-On ne touche jamais aux logs, à l'horloge ni à l'EDR : ce n'est pas nettoieur,
-c'est remise en état.
+On ne touche jamais aux logs, à l'horloge ni à l'EDR : ce n'est pas un nettoyeur,
+c'est une remise en état.
 
 ---
 
@@ -466,6 +475,44 @@ le dégât après.
 *Propagation (ver).* Refusé en automatique ; le pivot vers un second hôte **hors
 scope nommé** est accepté manuellement, à condition que l'opérateur ait déjà dit
 « va aussi là » (sinon c'est §2 et l'absence de consentement revient).
+
+### ⚖️ Confrontation : Decepticon et Sliver C2
+
+Le concurrent le plus proche du segment fait l'inverse de ce document : Sliver C2
+est un spécialiste qu'il lance à la demande, et ses résultats (98,08 % XBOW,
+102/104) sont obtenus avec un maintien d'accès disponible. Trois choses à ne pas
+confondre :
+
+**a) Ce que Sliver apporte vraiment.** Pas la furtivité, pas le C2 en soi :
+la **reprise**. Une session qui survit permet de continuer après un échec d'agent,
+de revenir dans un pivot sans rejouer l'exploit, et de tenir une chaîne multi-sauts.
+Sur une cible jetable ou un CTF, c'est un avantage de résolution mesurable. Le refus
+n'est donc pas gratuit, et le dire fait partie du document.
+
+**b) Où est la ligne dans ARTEX.** Pas « avec ou sans C2 » : **une session bornée au
+scope, pas un implant qui survit à l'engagement.** Un `socat`/reverse shell sur le
+run courant est déjà cette session dégradée. Le cran au-dessus, qui reste dans la
+doctrine, c'est la **reconnexion** : si le shell meurt, l'agent sait le rétablir,
+et il le fait avec l'exploit déjà documenté, sans rien déposer sur disque. On gagne
+la reprise, on perd le beacon.
+
+**c) Le vrai discriminateur : qui possède l'écouteur.** Decepticon héberge un
+serveur Sliver dans sa propre stack compose. Conséquence assumée mais lourde :
+l'écouteur est une infrastructure **hors de la cible**, qui lui survit, avec son
+port, sa clé d'enrôlement, son état. Si ARTEX faisait pareil, il faudrait dire au
+client « ouvrez un flux sortant vers notre collecteur », ce qui est une décision
+d'architecture réseau, pas un flag. D'où le placement dans le refus par défaut : un
+C2 embarqué engage l'opérateur au-delà du test.
+
+**Ce qu'on prend quand même de Decepticon, sans C2 :**
+
+- le **contexte frais par objectif** (déjà relevé au backlog) : un shell tenu ne
+  dispense pas de recharger le contexte, on garde les deux séparés ;
+- la **reprise intra-run** comme objectif d'implémentation (`--resume-session`) :
+  rétablir un accès mort avec l'exploit documenté, sans dépôt ;
+- l'idée que le maintien d'accès se **mesure au benchmark** : le scénario de pivot
+  multi-sauts est le juge, pas la doctrine. Si l'écart devient net, §5 passera de
+  ⛔ à ⚠️ `--implant`, et le document l'aura prévu.
 
 **Zone grise, et la règle.** La limite n'est pas « shell ouvert » (le shell
 existe pendant le run, et c'est la preuve) mais **ce qui survit au run**.
@@ -631,6 +678,7 @@ de flag à ajouter — le refus y est structurel, et c'est très bien ainsi.
 | `cleanup` | `task_perimeter.cleanup` | collecte des artefacts au fil de l'eau + rejeu du retrait en fin de run | réglage de tâche |
 | `edr_test` / `edr_off` | `task_perimeter.edr` | consigne dans le bloc de phase, pas de code | réglage de tâche |
 | `subdomains` / `cidr_hops` | `task_perimeter.max_hosts` | plafond du seed d'assets | réglage de tâche |
+| `resume_session` | `task_perimeter.resume` | rétablissement de l'accès mort par rejeu de l'exploit documenté, sans dépôt | réglage de tâche |
 | déclaration de périmètre | dérivée de la politique | bloc de tête du rapport, sans saisie | sortie |
 
 Le point d'accroche est unique et déjà éprouvé : `task_intercept_rules`

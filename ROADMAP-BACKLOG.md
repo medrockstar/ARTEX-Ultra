@@ -571,6 +571,17 @@ dynamiques (BloodHound, Sliver C2, REA/Ghidra) spawnés à la demande ;
 7. **Chaîne de custody des preuves** : `seal_evidence`/`verify_evidence`
    HMAC-SHA-256 (`DECEPTICON_AUDIT_HMAC_KEY`) sur le manifest des artifacts —
    à comparer à notre journal hash-chainé.
+8. **Sliver C2 = différence de design assumée, pas un retard** : Decepticon le
+   spawn à la demande, d'où une reprise d'accès après crash et des pivots tenus
+   dans la durée — et son 98,08 % XBOW se lit en partie par là, le refus n'est
+   donc pas gratuit. ARTEX garde « session bornée au scope, pas implant qui
+   survit » : ce qu'on lui prend sans C2 = reprise intra-run (`--resume-session`,
+   rétablir un accès mort par rejeu de l'exploit documenté, sans dépôt) + contexte
+   frais par objectif conservé. Discriminateur noté : Decepticon possède
+   l'**écouteur** (serveur Sliver dans sa stack), donc une infra hors cible — c'est
+   ce qui coûte, pas le beacon. Arbitrage écrit dans `docs/perimetre-offensif.md`
+   §5 ; si un scénario de pivot multi-sauts démontre l'écart, §5 passe à
+   `--implant`.
 **Ce qu'on en tire pour ARTEX :**
 1. **HITL = notre pause d'approbation durable** (en cours) : Decepticon
    confirme le design — policy déclarative + transport persistant + deny par
