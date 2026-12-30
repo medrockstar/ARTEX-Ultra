@@ -126,6 +126,11 @@ func (t *ToolSet) assessDifficultyTool() actool.CoreTool {
 			if err := json.Unmarshal(in, &a); err != nil {
 				return actool.Errorf(err.Error()), nil
 			}
+			// Fill context_load from the real token budget when the caller omits
+			// it (0): the agent shouldn't have to guess how full its context is.
+			if a.ContextLoad <= 0 {
+				a.ContextLoad = budgetLoad(ctx)
+			}
 			v := assessDifficulty(difficultySignals{
 				Horizon:             a.Horizon,
 				EvidenceConfidence:  a.EvidenceConfidence,

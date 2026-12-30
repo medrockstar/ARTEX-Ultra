@@ -60,6 +60,17 @@ func budgetExceeded(ctx context.Context) bool {
 	return st != nil && st.Budget > 0 && st.TokensUsed >= int64(st.Budget)
 }
 
+// budgetLoad is the fraction of the token budget consumed, 0..1. Returns 0 when
+// there is no budget set (unlimited/unknown) — used by assess_difficulty (A1) to
+// fill its context_load dimension from the real budget instead of a guess.
+func budgetLoad(ctx context.Context) float64 {
+	st := budgetFrom(ctx)
+	if st == nil || st.Budget <= 0 {
+		return 0
+	}
+	return clamp01(float64(st.TokensUsed) / float64(st.Budget))
+}
+
 // budgetObserve folds one cumulative KindUsage reading into the state and fires
 // a single overrun alert when the ceiling is crossed mid-run. best-effort: emit
 // may be nil; a lost alert never aborts the run.
