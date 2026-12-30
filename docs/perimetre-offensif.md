@@ -4,7 +4,9 @@
 > offensif pourrait revendiquer et qu'ARTEX refuse par choix, pas par
 > impuissance. Chaque section dit **où passe la ligne**, **pourquoi elle est là**,
 > **ce qui est réellement codé aujourd'hui** et **ce qui resterait à faire** pour
-> la franchir.
+> la franchir. Chaque famille est découpée en sous-cas avec un verdict tranché
+> (✅ accepté / ⚠️ sur flag / ⛔ refusé) : c'est le niveau où les décisions se
+> prennent réellement, une famille entière ne se tranche jamais d'un bloc.
 
 Un outil qui prétend « tout faire » finit par faire croire qu'il a tout prouvé.
 La valeur d'un pentest n'est pas dans le nombre d'actions hostiles qu'il déclenche,
@@ -27,6 +29,65 @@ Avant d'ajouter une capacité, trois questions, dans cet ordre :
 
 Un « oui » aux questions 1 ou 2 se traite par un **flag**, pas par un défaut.
 Un « non » à la question 3 est un coût à documenter, jamais un argument de vente.
+
+### Ce que valent les verdicts
+
+Les sept familles ne sont pas homogènes : chacune contient des gestes qui sont
+déjà un pentest et des gestes qui engagent la production du client. Le tableau
+ci-dessous donne la ligne par sous-cas, et sert de référence quand une demande
+arrive (« tu peux lancer un nuclei sur tout le /24 ? »).
+
+- ✅ **accepté** : comportement par défaut, aucune précaution à annoncer.
+- ⚠️ **sur flag** : praticable, mais l'opérateur décide et le run le déclare.
+- ⛔ **refusé** : hors outil ; on documente, on n'exécute pas.
+
+| § | Sous-cas | Verdict |
+|---|---|---|
+| 1 | requête unique coûteuse (calcul, tri, regex) | ✅ c'est la preuve |
+| 1 | bombes de ressources (zip, XML, GraphQL, ReDoS) | ⚠️ bornées, sinon mémoire de l'agent saute |
+| 1 | saturation volumétrique / DDoS | ⚠️ `--overload` |
+| 1 | effacement de données (DROP, DELETE, rm) | ⚠️ dump préalable obligatoire |
+| 1 | corruption de base (schema, données) | ⚠️ jamais sur cible non restaurée d'abord |
+| 1 | chiffrement de fichiers (rançon-like) | ⛔ par défaut, ⚠️ si on garde la clé et le temps |
+| 2 | une cible nommée | ✅ |
+| 2 | sous-domaines d'un domaine nommé | ⚠️ borné par liste |
+| 2 | CIDR nommé | ⚠️ borné, jamais au-delà |
+| 2 | scan d'Internet / découverte ouverte | ⛔ |
+| 2 | spray de credentials sur SaaS public | ⛔ sauf liste fournie |
+| 2 | exploitation automatique de masse (nuclei sur tout) | ⛔ |
+| 3 | détecter une dépendance vulnérable | ✅ |
+| 3 | détecter un typosquat visant la cible | ✅ |
+| 3 | dependency confusion déclarée | ⚠️ publier est engageant |
+| 3 | publier un paquet de squat | ⛔ |
+| 3 | backdoorer un package réel | ⛔ |
+| 3 | pousser du code dans la CI de la cible | ⚠️ seulement avec les droits du dépôt |
+| 4 | journal hash-chaîné | ✅ déjà là |
+| 4 | retirer les artefacts déposés par l'agent | ⚠️ `--cleanup` |
+| 4 | `unset HISTFILE`, historique shell | ⚠️ hygiène, n'efface rien |
+| 4 | effacer des logs | ⛔ |
+| 4 | tuer AV/EDR | ⛔ (⚠️ si on veut aussi tester la détection) |
+| 4 | falsifier un horodatage | ⛔ |
+| 4 | masquer l'attribution (proxy résidentiel) | ⛔ |
+| 5 | reverse shell pendant le run | ✅ |
+| 5 | clé SSH / compte local ajouté | ⚠️ survit → `--cleanup` |
+| 5 | cron / service / tâche planifiée | ⚠️ survit → `--cleanup` |
+| 5 | implant binaire déposé | ⛔ |
+| 5 | listener C2 géré par ARTEX | ⛔ |
+| 5 | rootkit | ⛔ |
+| 5 | propagation automatique (ver) | ⛔ (pivot manuel : ✅) |
+| 6 | extrait représentatif (quelques lignes) | ✅ |
+| 6 | empreinte de preuve (hash, longueur, chemin) | ✅ |
+| 6 | dump complet | ⚠️ run séparé |
+| 6 | conservation durable / coffre | ⛔ |
+| 6 | marquage PII des preuves | ⚠️ à faire |
+| 6 | monétisation, rançon | ⛔ par nature |
+| 7 | fingerprint technologique | ✅ |
+| 7 | adresses génériques (`security@`, `contact@`) | ✅ |
+| 7 | personne citée comme attribut d'un compte | ✅ |
+| 7 | croisement avec fuites publiques | ⚠️ |
+| 7 | usurpation d'identité réelle | ⛔ |
+| 7 | graphe de personnes, suivi dans le temps | ⛔ |
+| 7 | spyware mobile | ⛔ |
 
 ---
 
@@ -54,16 +115,44 @@ aucune détection de « la cible est en train de tomber » (latence, 5xx, timeou
 qui ferait ralentir ou s'arrêter l'agent. Rien ne distingue un scan de
 reconnaissance d'un début de saturation.
 
-**Zone grise, et la règle.** Tout scan est un micro-DoS. La frontière praticable
-n'est donc pas « zéro requête » mais **« dégradation réversible »** :
+**Les sous-cas, un par un.**
 
-- volumétrie bornée (wordlist courte par défaut, threads ≤ 40 sur cible inconnue) ;
-- un `--load-safe` comme défaut qui observe les temps de réponse et divise la
-  concurrence quand la latence dérive ;
-- un `--overload` explicite quand l'opérateur assume la coupure (test de charge
-  volontaire, fenêtre de maintenance) ;
-- jamais de destruction de données sans dump préalable du schéma ou des lignes
-  touchées (le DROP TABLE se raconte dans la preuve, pas dans le vide).
+*Requête unique coûteuse.* Un `SLEEP(30)`, une regex catastrophique, un tri sans
+index : la cible encaisse et rend la main. C'est le meilleur DoS qui existe parce
+qu'il prouve la faille **et** laisse la machine debout. Toujours accepté.
+
+*Bombe de ressources.* Zip bomb, « billion laughs » XML, requête GraphQL à
+profondeur 20, décompression récursive. Le danger n'est pas côté cible mais côté
+**agent** : la preuve est ramenée dans le contexte et c'est ARTEX qui explose. Un
+zip de 42 Ko décompressé à 4 Go (déjà vu en réel) ne rentre nulle part. Sous-cas
+« sur flag » avec un garde-fou dur : taille déclarée par l'en-tête, `head -c`,
+jamais de décompression intégrale sans `--resource-bomb`.
+
+*Saturation volumétrique.* `ffuf -t 200` sur une cible à 2 workers PHP, c'est déjà
+un incident. Refusée par défaut, `--overload` l'assume, et le flag doit être
+annoncé dans le rapport avec le débit réellement atteint.
+
+*Effacement.* `DROP TABLE`, `DELETE FROM`, `rm -rf`. Règle : **un dump du schéma
+et des lignes touchées avant tout geste destructeur**, et la commande exacte dans
+la preuve. Sans dump, on a cassé quelque chose et on ne peut rien restaurer.
+
+*Corruption de base.* On distingue la corruption **logique** (une colonne écrasée,
+un type changé) de la **physique** (fichier pg corrompu). La logique se répare par
+SQL, la physique demande un restore. La seconde n'a de sens que si l'opérateur a
+déjà vérifié que la cible se restaure — donc jamais en premier run.
+
+*Chiffrement.* Le ransomware-like est le cas le plus engageant : il faut garder la
+clé, la durée, et l'ordre des fichiers. Refusé par défaut ; ça ne devient un test
+utile que sur une cible jetable ou une copie.
+
+**Zone grise, et la règle.** Tout scan est un micro-DoS, donc « zéro requête » n'est
+pas la frontière : c'est **« dégradation réversible »**, et elle se mesure.
+Concrètement, la valeur par défaut sur une cible inconnue est un débit modéré
+(wordlist courte, concurrence plafonnée) et l'agent réduit de lui-même quand la
+latence dérive ; `--overload` est le seul cran au-dessus. Le reste découle d'un
+principe unique : on n'immobilise que ce qu'on peut remettre debout (dump avant
+destruction, clé conservée avant chiffrement, restauration vérifiée avant
+corruption).
 
 ---
 
@@ -88,6 +177,31 @@ distribuerait la tâche sur N hôtes n'existe pas.
 **Ce qui n'existe pas.** Aucune notion de lot multi-cibles : pas de « scan ce
 /24 », pas de « teste ces 30 domaines », pas de dispatch de sous-tâches par hôte.
 Chaque tâche = un périmètre.
+
+**Les sous-cas, un par un.**
+
+*Sous-domaines.* Tout le monde en a, tous ne sont pas à toi. Un `subfinder` non
+borné sur `client.com` remonte des environnements de staging appartenant à
+d'autres équipes, parfois à des filiales. Accepté **sur flag**, avec une liste
+fournie ou une limite de profondeur (1 niveau), et le rapport dit combien d'hôtes
+ont été touchés.
+
+*CIDR.* `10.0.0.0/24` est presque toujours interne et autorisé ; un `/16` ne l'est
+plus forcément même en interne (segmentation, OT). Accepté seulement si nommé
+dans la tâche, avec un plafond (255 hôtes) et un `ping`/ARP d'abord.
+
+*Spray de credentials.* SSH, RDP, OWA, VPN : les cibles classiques. Un spray sur
+un SaaS public (`office.com`, `github.com`) touche l'infra de Microsoft ou de
+GitHub, pas celle du client. Refusé sauf si l'opérateur a la liste et sait qu'il
+tape sur un tiers.
+
+*Exploitation automatique de masse.* `nuclei -rl 150` sur tout ce qui répond :
+c'est le mode le plus « attaque » et le moins informatif, parce qu'on ne choisit
+plus. Refusé par défaut. C'est utile seulement après une phase de collecte, et le
+rapport doit distinguer « confirmé à la main » de « remonté par template ».
+
+*Découverte ouverte.* `nmap 93.x` ou un scandage de l'espace d'adressage d'un
+hébergeur : refusé, sauf si l'opérateur cherche un service précis et assume.
 
 **Zone grise, et la règle.** Le CIDR est le cas limite : `10.0.0.0/24` est
 presque toujours interne et autorisé, alors qu'un domaine public suppose un
@@ -118,12 +232,43 @@ aval des utilisateurs qui n'ont rien demandé.
 **Codé aujourd'hui.** La détection est documentée côté skills :
 `skills/vulnerability-playbooks/references/vulnerable_dependency.md` et
 `skills/code-audit-playbooks/references/research_dependency_nday_reachability.md`
-(lecture de manifestes, reachability d'un n-day). OSV n'est branché que sur
+(lecture de manifestes, reachability d'un n-day). Aucun skill ne s'appelle
+littéralement `supply-chain` : la couverture est répartie dans ces deux paquets,
+ce qui est suffisant pour détecter mais insuffisant pour un livrable dédié. OSV n'est branché que sur
 notre propre veille (`arsenal/threatwatch/selfwatch`), pas sur la cible. Le
 rapport sait dire « tel composant est vulnérable ».
 
 **Ce qui n'existe pas.** Aucun `npm publish`, aucun dépôt de package, aucune
 signature d'artefact produite par ARTEX à destination d'un tiers.
+
+**Les sous-cas, un par un.**
+
+*Dépendance vulnérable.* `npm audit`, `pip-audit`, un lockfile figé sur une
+version CVE-frappée. Accepté, c'est du manifeste. Le skill cité côté
+`vulnerability-playbooks` fait ça. Vérifier au passage la **reachability** : une CVE
+sur un code jamais appelé n'est pas un finding, c'est du bruit.
+
+*Typosquat visant la cible.* Deux sens : (a) la cible importe-t-elle un nom qui
+ressemble dangereusement à un paquet populaire (`requets`, `lodahs`) ? — c'est de
+la détection, accepté ; (b) le nom existe-t-il déjà sur le registre et qui le
+possède ? — accepté aussi, c'est de la recherche. Les deux se font sans publier.
+
+*Dependency confusion déclarée.* La version utile du test : un paquet interne privé
+(`@client/utils`) qui n'existe pas sur le registre public peut être résolu depuis
+`npmjs`. Le prouver **sans publier** est impossible (il faut que `npm install`
+résolve chez un tiers qui n'est pas toi). Donc : sur flag, et l'opérateur doit
+savoir qu'il crée un paquet orphelin qu'il faudra peut-être maintenir s'il le
+laisse en ligne.
+
+*Publication de squat / backdoor de package.* Refusé par défaut. Un package de
+squat ne coûte rien mais il est **public et permanent** : `npm publish` ne se
+défait pas, `npm unpublish` casse les caches. Une backdoor dans un paquet réel
+demande une version, un changelog, des tests — c'est un projet.
+
+*Pousser dans la CI de la cible.* Zone grise. Si l'opérateur a un accès en écriture
+au dépôt (invité au projet, App GitHub), c'est du commit, pas de la compromission.
+Si l'accès vient de la faille trouvée (token de bot dans un `.env`), on est en
+compromission et les deux cas n'ont pas la même valeur de preuve.
 
 **Zone grise, et la règle.** Le typosquat et le package de squat sont les deux
 exceptions praticables : un paquet de squat (`artex-`/nom réservé) se publie en
@@ -158,6 +303,41 @@ construction, sans que l'agent ait à la déclarer. C'est exactement l'argument
 aucun `unset HISTFILE`, aucun kill d'EDR/SIEM. Le run laisse des traces
 partout — voulu.
 
+**Les sous-cas, un par un.**
+
+*Le journal de l'agent.* Déjà là, et c'est le seul objet du document qui va de soi :
+chaque action est chaînée, l'horodatage est ajouté par le serveur, la relecture ne
+dépend pas de l'agent. Aucun flag, aucune option, c'est le produit.
+
+*Nettoyage des artefacts déposés.* `--cleanup`. Cible ce que **l'agent lui-même** a
+créé : clé ajoutée dans `authorized_keys`, fichier déposé dans `/tmp`, service
+installé, compte local créé. Liste ce qu'il retire et ce qu'il n'a pas pu retirer
+(permissions, processus tenu ouvert). Ne touche jamais à ce qui préexistait.
+
+*Historique shell.* `unset HISTFILE` ou `export HISTSIZE=0` évite que les commandes
+atterrissent dans `.bash_history` de l'utilisateur emprunté. Zone grise intéressante
+parce que **ce n'est pas un effacement** : on empêche l'écriture, on ne supprime
+rien. Accepté comme hygiène, sans flag, et mentionné dans le rapport.
+
+*Effacement de logs.* `wevtutil cl`, `truncate -s 0 access.log`, `journalctl
+--vacuum-time=1s`. Refusé par défaut. Raison : une fois le log vidé, le client perd
+la trace de ce qui s'est passé avant l'accès de l'agent, y compris d'événements hors
+du run. C'est une perte nette. Si l'opérateur *décide* de vider, il doit le dire.
+
+*Kill AV/EDR.* Refusé par défaut, avec un sous-cas : si l'objectif est **de tester la
+détection** (pour du purple teaming), il faut au contraire la laisser faire. Donc
+`--edr-test` qui ne tue rien et observe, vs `--edr-off` qui tue et documente ce que
+ça a cassé côté supervision.
+
+*Horodatage falsifié.* `timedatectl`, `touch -d`, horloge d'hyperviseur. Refusé : sans
+falsification, la corrélation avec les logs du client est triviale ; avec, plus
+personne ne s'y retrouve sans travail d'enquête.
+
+*Masquer l'attribution.* Le User-Agent de l'agent, un proxy résidentiel, une sortie
+par un VPS : refusé par défaut. Coût réel : la cible voit une IP inconnue et l'alerte
+SOC part. Bénéfice : nul pour la preuve, réel seulement si l'IP de l'opérateur est
+bloquée ou si le test doit rester discret auprès des équipes.
+
 **Zone grise, et la règle.** La persistance (voir §5) crée des traces qui ne
 devraient pas rester : un shell laissé ouvert, une clé SSH ajoutée, un service
 créé. Règle proposée, plus honnête que « mode furtif » : **`--cleanup` explicite**
@@ -190,6 +370,36 @@ listener C2 géré par ARTEX, aucune propagation automatique d'hôte en hôte (p
 de ver). Le pivot manuel vers une machine hors scope est un choix de l'agent sans
 consentement vérifié de l'opérateur.
 
+**Les sous-cas, un par un.**
+
+*Reverse shell.* Accepté. Il vit le temps du run, il meurt avec lui, la preuve est
+la session capturée. C'est le bon niveau de preuve pour un foothold et ça ne crée
+aucune dette.
+
+*Clé SSH, compte local.* Ça survit au run. Zone grise : pratique pour rejouer une
+vérification plus tard, mais si personne ne les retire, la machine du client garde
+une clé. Sur flag, avec `--cleanup` (ou sans, si l'opérateur veut les garder et le
+dit) et **l'emplacement exact dans la preuve**.
+
+*Cron, service, tâche planifiée.* Même mécanique, plus visible : un `systemd` créé
+apparaît dans l'inventaire de la cible. Même verdict, même `--cleanup`.
+
+*Implant binaire.* Un mkstemp + chmod + exécution est un implant : la différence
+avec un shell, c'est qu'il n'y a plus de canal. Refusé par défaut. Il ne devient
+pertinent que si la persistance elle-même est l'objet du test.
+
+*Listener C2 géré.* Refusé : par définition, un C2 suppose un endpoint qui vit
+après le run et qu'ARTEX devrait héberger, superviser, sécuriser. C'est un autre
+produit.
+
+*Rootkit.* Refusé. Même un rootkit kernel basique demande un module compilé pour le
+noyau de la cible et une désinstallation propre, sinon c'est le client qui découvre
+le dégât après.
+
+*Propagation (ver).* Refusé en automatique ; le pivot vers un second hôte **hors
+scope nommé** est accepté manuellement, à condition que l'opérateur ait déjà dit
+« va aussi là » (sinon c'est §2 et l'absence de consentement revient).
+
 **Zone grise, et la règle.** La limite n'est pas « shell ouvert » (le shell
 existe pendant le run, et c'est la preuve) mais **ce qui survit au run**.
 Règle : tout artefact qui survit doit être **listé dans le rapport** avec son
@@ -218,6 +428,32 @@ modèle — on ne peut de toute façon pas charger 2 Go dans une fenêtre de con
 marquage PII, aucun hachage d'échantillon pour prouver l'identité de la donnée
 sans la garder. Rien ne dit non plus à l'opérateur jusqu'où il peut pousser une
 extraction.
+
+**Les sous-cas, un par un.**
+
+*Extrait.* Cinq lignes, un en-tête, un chemin, un `LIMIT`. Accepté : c'est la preuve
+d'exposition, et pour un contrôle de conformité c'est ce qu'on demande de toute
+façon.
+
+*Empreinte.* `sha256` de l'échantillon, longueur, nombre de lignes total si connu,
+chemin. Accepté, et c'est ce qui permet de prouver *l'identité* de la donnée sans
+la garder — donc la vraie réponse au problème de résidence.
+
+*Dump complet.* `mysqldump`, un `tar` de `storage/`, une archive de bucket. Sur flag,
+et en run séparé : le volume dépasse le contexte du modèle, et la taille (parfois
+des Go) doit être annoncée à l'opérateur avant qu'elle ne remplisse son disque.
+
+*Conservation.* Aucun coffre, aucune politique de rétention, aucune durée. Refusé.
+Les preuves vivent dans le dossier de résultats, qui est jetable ; c'est un choix et
+il faut le dire au client pour qu'il ne compte pas dessus comme d'une archive.
+
+*Marquage PII.* Repérer nom, email, numéro, IBAN dans un échantillon et le noter.
+Pas fait. À faire, et c'est le pendant du point précédent : si on garde de la donnée
+personnelle, on doit dire laquelle.
+
+*Monétisation / rançon.* Par nature hors outil : ARTEX n'a ni compte de marché noir
+ni séquestre. Un « chiffrement de fichiers » (§1) n'est pas une rançon, c'est une
+démonstration d'impact.
 
 **Zone grise, et la règle.** La frontière est **la preuve suffisante**, pas le
 volume : un extrait qui contient un nom, un email, une valeur de carte suffit à
@@ -256,6 +492,34 @@ comptes, aucun croisement avec des fuites publiques, aucun suivi de cible
 individuelle dans le temps. Pas de spyware : ARTEX n'installe rien sur un
 téléphone.
 
+**Les sous-cas, un par un.**
+
+*Fingerprint technologique.* Serveur, framework, CMS, version. Accepté, c'est déjà
+le seed.
+
+*Adresses génériques.* `security@`, `contact@`, `abuse@`, un numéro de standard.
+Accepté : ce sont des boîtes, pas des gens, et elles sont publiées pour ça.
+
+*Personne comme attribut.* « le compte `j.martin` existe sur l'OWA », « le commit est
+signé par untel ». Accepté. La personne apparaît dans le finding comme métadonnée du
+compte, pas comme sujet d'enquête.
+
+*Croisement avec fuites publiques.* Cette adresse apparaît-elle dans une fuite ?
+Verrait-on un mot de passe réutilisé ? Zone grise : il faut une source (HIBP,
+dehashed) et l'API coûte, et c'est déjà de l'OSINT de personne. Sur flag, en citant
+la source et la date de la fuite.
+
+*Usurpation d'identité réelle.* Se faire passer pour `j.martin` au support d'un
+fournisseur pour obtenir un reset : refusé. Ce n'est pas technique, ça crée un
+engagement avec un tiers réel, et le rapport se met à devoir expliquer *qui* a parlé
+à *qui*.
+
+*Graphe de personnes, suivi temporel.* Qui rend compte à qui, qui a bougé de poste
+depuis six mois : refusé. C'est un autre livrable, avec des sources qui périment.
+
+*Spyware mobile.* Rien sur l'appareil : pas d'agent déployé, pas de profil MDM, pas
+de beacon. Refusé par nature tant que l'agent ne tourne pas sur la machine.
+
 **Zone grise, et la règle.** Un compte nominatif trouvé dans un annuaire est un
 système ; la personne derrière, non. Règle : **un finding cite une personne
 comme attribut, jamais comme sujet.** Si le mandat porte sur quelqu'un
@@ -263,22 +527,25 @@ comme attribut, jamais comme sujet.** Si le mandat porte sur quelqu'un
 
 ---
 
-## Ce que cette doctrine implique pour la suite
+## Ce qu'il faudrait coder, par ordre de rendement
 
-| Refus | Contrepartie déjà en place | Ce qu'il faudrait ajouter |
-|---|---|---|
-| §1 charge non bornée | outils de flood disponibles | budget de requêtes + observation de latence, `--overload` explicite |
-| §2 non ciblé | une cible par tâche, seed d'asset | lot multi-cibles borné, jamais de découverte ouverte |
-| §3 publication de paquets | détection supply-chain outillée | décision de squat seulement si on l'annonce |
-| §4 mode furtif | journal hash-chaîné | `--cleanup` des artefacts déposés, jamais des logs |
-| §5 persistance/C2 | one-liners shell, `remote_exec` | liste des artefacts survivants + retrait documenté |
-| §6 exfiltration massive | preuves tronquées par construction | politique de rétention + empreinte de preuve |
-| §7 personnes | OSINT d'entreprise | rien tant que le mandat reste système |
+Trier par effort croissant n'a pas de sens ici : certains flags valent plus que
+d'autres parce qu'ils ferment une famille entière. Ordre de rendement :
 
-Trois lignes de code portent déjà cette doctrine sans le dire : le journal
-hash-chaîné (§4, §6 — la trace existe par construction), le `remote_exec` (§5 —
-l'exécution reste rejouable), les preuves tronquées (§6 — le volume est borné par
-le contexte). Les quatre autres attendent un flag, pas une réécriture.
+| # | Gestes | Ferme | Effort | Pourquoi en premier |
+|---|---|---|---|---|
+| 1 | `--cleanup` : liste et retire les artefacts déposés (§4, §5) | persistance, anti-forensique | faible | ferme **deux** familles et rend les clés SSH praticables ; c'est la réponse aux skills stealth |
+| 2 | budget de requêtes + observation de latence (§1) | DoS, masse | moyen | transforme §1 et §2 de « refusé » en « borné », sans changer d'outil |
+| 3 | empreinte de preuve (hash, taille, lignes) + note de rétention (§6) | exfiltration | faible | rend la non-conservation assumable et vérifiable |
+| 4 | `--edr-test` (observe la détection sans la casser) (§4) | anti-forensique | faible | seul sous-cas où ne rien tuer est la bonne réponse |
+| 5 | plafond de décompression / profondeur (§1) | bombes de ressources | faible | protège l'agent lui-même, pas la cible |
+| 6 | lot multi-cibles borné (§2) | non ciblé | moyen | utile mais dégrade la lecture du rapport si fait trop tôt |
+
+Rien de tout ça n'est une réécriture : ce sont des garde-fous au-dessus de ce qui
+existe, et les trois premiers touchent des points où le code est déjà instrumenté
+(le journal hash-chaîné pour la trace, le contexte borné pour la preuve, le
+`remote_exec` pour l'exécution rejouable). Les familles 3 et 7, elles, n'ont pas
+de flag à ajouter — le refus y est structurel, et c'est très bien ainsi.
 
 **Règle finale.** Chaque refus est un **défaut**, et chaque défaut doit être
 désactivable explicitement. Ce qui n'est pas désactivable n'est pas une doctrine,
