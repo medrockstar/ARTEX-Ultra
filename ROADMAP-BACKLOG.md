@@ -418,6 +418,12 @@ Priorisation proposée :
 - **Skill stealth & evasion (red team) RoE-gated** : proposé, en attente décision
   (furtivité autorisée pour tester la détection ; PAS d'anti-forensics/non-traçabilité,
   refusé — contradictoire avec le RoE et l'exposition juridique de l'opérateur)
+- **Doctrine de périmètre écrite** : `docs/perimetre-offensif.md` (30 déc) — les 7
+  familles refusées (DoS/destruction, non ciblé, compromission supply-chain,
+  anti-forensique, persistance/C2, exfiltration massive, personnes), la règle de tri
+  en 3 questions, et pour chacune la contrepartie déjà codée + le flag qui la
+  rendrait praticable. Base de discussion pour les skills stealth : la réponse
+  courte est `--cleanup` (retrait des artefacts déposés), pas un mode furtif.
 
 ---
 
