@@ -37,7 +37,7 @@ func runHost(ctx context.Context, req Request) (string, error) {
 	defer cancel()
 	cmd := exec.CommandContext(runCtx, command[0], command[1:]...)
 	cmd.Dir, cmd.Stdin = req.WorkingDir, req.Stdin
-	cmd.Env = append(os.Environ(), req.Env...)
+	cmd.Env = append(scrubEnviron(os.Environ()), req.Env...)
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &out
 	err := cmd.Run()

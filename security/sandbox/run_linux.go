@@ -127,7 +127,7 @@ func runHost(ctx context.Context, req Request) (string, error) {
 	runCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	cmd := exec.CommandContext(runCtx, command[0], command[1:]...)
-	cmd.Dir, cmd.Env, cmd.Stdin = req.WorkingDir, append(os.Environ(), req.Env...), req.Stdin
+	cmd.Dir, cmd.Env, cmd.Stdin = req.WorkingDir, append(scrubEnviron(os.Environ()), req.Env...), req.Stdin
 	out, err := cmd.CombinedOutput()
 	body := string(out)
 	if runCtx.Err() != nil {

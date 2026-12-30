@@ -1267,7 +1267,7 @@ func (t *ToolSet) addFinding() actool.CoreTool {
 		"evidence_hint_id": idp("optional: the hint node ID in this task corresponding to this vuln; its structured traffic_refs are carried automatically; must not reference inherited hints or hints of other vulns"),
 		"traffic_refs": map[string]any{"type": "array", "description": "Optional; for HTTP/HTTPS vulns first search and verify one by one that the request/response really supports the vuln conclusion, then fill in real IDs in reproduction order. For non-HTTP vulns (TCP etc.), or when no traffic was captured / no exact record found, omit or pass [] — this does not block reporting; explain the reason in evidence and provide other verifiable evidence. Do not guess IDs, infer associations by domain/time, or re-probe repeatedly just to fill in packets. Roles: baseline normal comparison / proof vuln proof / verification supplementary verification / supporting supporting evidence.",
 			"items": obj(map[string]any{"traffic_id": str("real traffic ID returned by traffic_search"), "role": map[string]any{"type": "string", "enum": []string{"baseline", "proof", "verification", "supporting"}}, "note": str("how this traffic supports the vuln conclusion")}, "traffic_id")},
-	}, "vulnclass", "severity", "summary"), func(ctx context.Context, in json.RawMessage) (actool.Result, error) {
+	}, "vulnclass", "severity", "summary", "evidence"), func(ctx context.Context, in json.RawMessage) (actool.Result, error) {
 		var a struct {
 			VulnClass, Name, Severity, Summary, Evidence string
 			IntentID                                     json.RawMessage   `json:"intent_id"`
@@ -1277,6 +1277,11 @@ func (t *ToolSet) addFinding() actool.CoreTool {
 		}
 		if err := json.Unmarshal(in, &a); err != nil {
 			return actool.Errorf(err.Error()), nil
+		}
+		// A finding with no evidence is the empty-duplicate failure mode: reject it
+		// so the model records verifiable proof or files a fact instead of a hollow vuln.
+		if strings.TrimSpace(a.Evidence) == "" {
+			return actool.Errorf("evidence must not be empty; provide the command output, request/response or logs that reproduce the finding. If you cannot reproduce it, describe exactly what was checked and what blocked confirmation, or record it with record_fact instead of report_finding"), nil
 		}
 		if t.ts == nil {
 			return actool.Errorf("report_finding requires task context; in platform chat, hand the vuln to the right task via add_task_hint, carrying any existing traffic_refs in the hint, and let the task's Agent register it. Already-registered vulns can be re-bound via bind_finding_traffic."), nil
@@ -1298,6 +1303,11 @@ func (t *ToolSet) addFinding() actool.CoreTool {
 			return actool.Errorf(err.Error()), nil
 		}
 		input := db.RecordFindingInput{TaskID: t.taskID, ExplorationID: t.ts.ID(), IntentID: pid(a.IntentID), VulnClass: a.VulnClass, Name: a.Name, Severity: a.Severity, Summary: a.Summary, Evidence: a.Evidence, Worker: t.worker, AssetIDs: pidList(a.AssetIDs)}
+		// Near-duplicate guard: only when the finding names assets, so same-class
+		// findings with no bound asset (and chained findings) are never collapsed.
+		if dupF, dupN, derr := t.ts.ExistingFindingByClassAssets(t.taskID, input.VulnClass, input.AssetIDs); derr == nil && dupF > 0 {
+			return actool.Text(fmt.Sprintf("duplicate: a %q finding on the same asset(s) is already recorded as finding %d (exploration node %d). Do not re-file — add any new evidence to it via update_finding_report / bind_finding_traffic.", input.VulnClass, dupF, dupN)), nil
+		}
 		var recorded *db.RecordedFinding
 		if t.findingRecorder != nil {
 			recorded, err = t.findingRecorder.Record(ctx, input, refs)

@@ -50,6 +50,33 @@ func TestReportFindingOptionalTrafficWithoutCapture(t *testing.T) {
 	}
 }
 
+func TestReportFindingRequiresEvidence(t *testing.T) {
+	d := testDB(t)
+	defer d.Close()
+	task, err := d.CreateTask("evidence required", "fixture", nil, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.DeleteTask(task.ID)
+	ts := NewToolSet(nil, "")
+	ts.ts, ts.taskID, ts.worker = d.Exploration(task.ExplorationID), task.ID, "fixture"
+	ts.SetFindingRecorder(evidence.New(d, nil, t.TempDir()))
+	notices := 0
+	ts.notifyFinding = func(int64, string) { notices++ }
+	for _, body := range []string{
+		`{"vulnclass":"TEST","severity":"low","summary":"missing evidence"}`,
+		`{"vulnclass":"TEST","severity":"low","summary":"blank evidence","evidence":"   "}`,
+	} {
+		res, err := ts.addFinding().Call(t.Context(), json.RawMessage(body), nil)
+		if err != nil || !strings.Contains(res.Flatten(), "evidence must not be empty") {
+			t.Fatalf("empty evidence not rejected: %v %s", err, res.Flatten())
+		}
+	}
+	if notices != 0 || ts.writes.Findings != 0 {
+		t.Fatalf("rejected finding still recorded: notices=%d writes=%d", notices, ts.writes.Findings)
+	}
+}
+
 func TestReportFindingAtomicContract(t *testing.T) {
 	old := FindingTrafficBindingEnabled
 	FindingTrafficBindingEnabled = func() bool { return true }
@@ -76,14 +103,14 @@ func TestReportFindingAtomicContract(t *testing.T) {
 		return res.Flatten()
 	}
 	ts.SetFindingRecorder(failingFindingRecorder{})
-	if got := call(`{"vulnclass":"TEST","summary":"fail","severity":"low","traffic_refs":[{"traffic_id":"x"}]}`); !strings.Contains(got, "persistence failed") {
+	if got := call(`{"vulnclass":"TEST","summary":"fail","severity":"low","evidence":"poc output","traffic_refs":[{"traffic_id":"x"}]}`); !strings.Contains(got, "persistence failed") {
 		t.Fatal(got)
 	}
 	if notices != 0 || ts.writes.Findings != 0 {
 		t.Fatal("notified before commit")
 	}
 	ts.SetFindingRecorder(nil)
-	got := call(`{"vulnclass":"TEST","summary":"legacy report","severity":"low"}`)
+	got := call(`{"vulnclass":"TEST","summary":"legacy report","severity":"low","evidence":"poc output"}`)
 	lines := strings.SplitN(got, "\n", 2)
 	if len(lines) != 2 {
 		t.Fatal(got)
@@ -99,7 +126,7 @@ func TestReportFindingAtomicContract(t *testing.T) {
 	if err != nil || f == nil || f.NodeID == nil || *f.NodeID != out.NodeID {
 		t.Fatalf("wrong finding/node mapping: %+v %v", f, err)
 	}
-	if got = call(`{"vulnclass":"TEST","summary":"no storage","severity":"low","traffic_refs":[{"traffic_id":"x"}]}`); !strings.Contains(got, "not registered") {
+	if got = call(`{"vulnclass":"TEST","summary":"no storage","severity":"low","evidence":"poc output","traffic_refs":[{"traffic_id":"x"}]}`); !strings.Contains(got, "not registered") {
 		t.Fatal(got)
 	}
 	if notices != 1 {

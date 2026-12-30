@@ -422,6 +422,50 @@ func (d *DB) FindingIDByNodeID(nodeID int64) (id int64, err error) {
 	return
 }
 
+// ExistingFindingByClassAssets is report_finding's automatic near-duplicate guard
+// (MindFort: 35 records collapsed to 9 real vulns). It returns the id and
+// exploration node id of a finding already recorded in the task with the same
+// vulnclass and the exact same asset set, else 0,0. An empty assetIDs returns 0,0:
+// same-class findings with no bound asset are never merged, so distinct and
+// chained findings on unknown endpoints are preserved.
+func (s *ExplorationStore) ExistingFindingByClassAssets(taskID int64, vulnclass string, assetIDs []int64) (findingID, nodeID int64, err error) {
+	if taskID <= 0 || strings.TrimSpace(vulnclass) == "" || len(assetIDs) == 0 {
+		return 0, 0, nil
+	}
+	want := map[int64]bool{}
+	for _, a := range assetIDs {
+		want[a] = true
+	}
+	rows, err := s.db.Query(`SELECT id, node_id, asset_ids FROM findings WHERE task_id=$1 AND vulnclass=$2`, taskID, vulnclass)
+	if err != nil {
+		return 0, 0, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var fid int64
+		var nid sql.NullInt64
+		var raw string
+		if err := rows.Scan(&fid, &nid, &raw); err != nil {
+			return 0, 0, err
+		}
+		var got []int64
+		if json.Unmarshal([]byte(raw), &got); len(got) != len(want) {
+			continue
+		}
+		same := true
+		for _, a := range got {
+			if !want[a] {
+				same = false
+				break
+			}
+		}
+		if same {
+			return fid, nid.Int64, nil
+		}
+	}
+	return 0, 0, rows.Err()
+}
+
 // PopulateFindingTrafficIDs only enriches already-visible nodes. It performs no
 // discovery or ID guessing, and leaves the legacy node ID unchanged.
 func (s *ExplorationStore) PopulateFindingTrafficIDs(nodes []*Node) error {
