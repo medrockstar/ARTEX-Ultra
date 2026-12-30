@@ -175,6 +175,11 @@ type Traffic struct {
 	// onEgressBlock is called for every refused request so the caller can record
 	// it as a policy decision. Nil is fine (tests, capture-only setups).
 	onEgressBlock atomic.Pointer[func(host, method, url string)]
+	// proportionality caps (B4-5): per-host request/response-byte ceilings, 0 =
+	// unlimited. propUsage maps host -> *hostUsage. See proportionality.go.
+	propReqPerHost   atomic.Int64
+	propBytesPerHost atomic.Int64
+	propUsage        sync.Map
 }
 
 type egressPolicy struct {
@@ -191,6 +196,9 @@ func (t *Traffic) SetEgressPolicy(mode string, allow string) {
 		mode = EgressOff
 	}
 	t.egress.Store(&egressPolicy{mode: mode, allow: allow, matcher: parseEgressAllow([]string{allow})})
+	// A new policy marks a run boundary; clear per-host proportionality counts so
+	// caps apply afresh rather than carrying a prior run's usage.
+	t.resetProportionality()
 }
 
 // EgressPolicy returns the current mode and allowlist (for the UI).
@@ -235,6 +243,8 @@ func Open(dir, addr string) (*Traffic, error) {
 		return nil, err
 	}
 	t := &Traffic{dir: dir, addr: addr, db: db, closed: make(chan struct{})}
+	t.propReqPerHost.Store(defaultReqPerHost)
+	t.propBytesPerHost.Store(defaultBytesPerHost)
 	if err := t.initIndex(); err != nil {
 		db.Close()
 		return nil, err
@@ -434,6 +444,20 @@ func (s *sink) Request(f *mproxy.Flow) {
 	if f == nil || f.Request == nil || f.Request.URL == nil {
 		return
 	}
+	// Proportionality caps run before the allowlist so they apply even with egress
+	// off: a target may be in scope yet still be exfiltrated or hammered.
+	ph := f.Request.URL.Hostname()
+	if ph == "" {
+		ph = f.Request.URL.Host
+	}
+	if body := s.t.proportionalityBlock(ph); body != "" {
+		f.Response = &mproxy.Response{
+			StatusCode: 429,
+			Header:     http.Header{"Content-Type": {"application/json"}},
+			Body:       []byte(body),
+		}
+		return
+	}
 	pol := s.t.egress.Load()
 	if pol == nil || pol.mode != EgressEnforce {
 		return
@@ -458,6 +482,13 @@ func (s *sink) Request(f *mproxy.Flow) {
 func (s *sink) Response(f *mproxy.Flow) {
 	if f.Request == nil || f.Response == nil {
 		return
+	}
+	if f.Request.URL != nil {
+		host := f.Request.URL.Hostname()
+		if host == "" {
+			host = f.Request.URL.Host
+		}
+		s.t.addResponseBytes(host, len(f.Response.Body))
 	}
 	s.t.record(f)
 }
