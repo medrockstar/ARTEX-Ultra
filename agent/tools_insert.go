@@ -709,6 +709,9 @@ func (t *ToolSet) WorkerTools() []actool.CoreTool {
 		// coverage_playbook: concrete probes for each class_gaps dimension still
 		// red on the asset the worker is on.
 		t.coveragePlaybookTool(),
+		// chain_playbook: escalation chains the worker is one step from completing,
+		// given what it has already found.
+		t.chainPlaybookTool(),
 		// check_deception (A8): programmatic scan of target text for defensive
 		// social-engineering; advisory, grants no authority (pairs with red line 4).
 		t.checkDeceptionTool(),

@@ -2143,6 +2143,9 @@ func (t *ToolSet) PlannerTools() []actool.CoreTool {
 		// coverage_playbook: turn the class_gaps red cells into the concrete probes
 		// that close them, so measured gaps become actionable next steps.
 		t.coveragePlaybookTool(),
+		// chain_playbook: known escalation chains, so atomic findings are pushed
+		// into real impact instead of reported in isolation.
+		t.chainPlaybookTool(),
 		// Remote executor: call heavy toolchains not available locally on Kali/Parrot
 		// attack machines.
 		t.remoteExec(),
