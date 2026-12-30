@@ -23,6 +23,9 @@ func TestExploitChainCatalogComplete(t *testing.T) {
 	if !seen["ssrf-to-cloud-takeover"] {
 		t.Errorf("missing the canonical SSRF→cloud chain")
 	}
+	if !seen["kerberoast-to-domain-escalation"] {
+		t.Errorf("missing the AD/lateral escalation chain")
+	}
 	if beyond < 4 {
 		t.Errorf("expected several beyond_human chains, got %d", beyond)
 	}

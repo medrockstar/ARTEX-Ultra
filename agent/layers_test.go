@@ -21,7 +21,7 @@ func TestAttackLayerCatalogComplete(t *testing.T) {
 		}
 	}
 	// The whole point: the overlooked layers must be present.
-	for _, must := range []string{"ssrf-pivot", "race-timing", "second-order-chains", "ai-ml-surface"} {
+	for _, must := range []string{"ssrf-pivot", "race-timing", "second-order-chains", "ai-ml-surface", "ad-lateral"} {
 		if !seen[must] {
 			t.Errorf("missing beyond-human layer %q", must)
 		}

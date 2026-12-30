@@ -50,6 +50,9 @@ var exploitChainCatalog = []exploitChain{
 	{Name: "second-order-stored-privesc", From: []string{"stored", "second-order", "injection"}, Escalation: "stored payload that fires later in another view, export, job or admin panel (not where it was injected)", Impact: "privilege escalation or RCE in a higher-trust context", BeyondHuman: true},
 	{Name: "cors-csrf-read-write", From: []string{"cors", "csrf"}, Escalation: "permissive CORS to read cross-origin + CSRF on a state-changing route to write", Impact: "cross-origin data theft and forced actions"},
 	{Name: "prompt-injection-tool-abuse", From: []string{"prompt-injection", "ai"}, Escalation: "injection via direct or retrieved/stored content → make the model call its own tools/functions", Impact: "data exfiltration or privileged actions through the AI feature", BeyondHuman: true},
+	{Name: "kerberoast-to-domain-escalation", From: []string{"kerberoast", "spn", "ad"}, Escalation: "roast a service account's SPN → crack offline → the recovered password unlocks a path toward Domain Admin", Impact: "domain escalation, demonstrated within scope (no persistence)", BeyondHuman: true},
+	{Name: "cred-reuse-lateral", From: []string{"creds", "password", "hash", "ntlm"}, Escalation: "reuse a recovered credential/hash on other in-scope hosts (pass-the-hash) → reach a higher-trust system", Impact: "lateral movement to a higher-value host, proof only", BeyondHuman: true},
+	{Name: "adcs-esc-to-da", From: []string{"adcs", "certificate", "ad"}, Escalation: "misconfigured AD CS template (ESC1/ESC8…) → enroll a certificate for a privileged principal → authenticate as them", Impact: "privilege escalation to Domain Admin, demonstrated within scope", BeyondHuman: true},
 }
 
 func (t *ToolSet) chainPlaybookTool() actool.CoreTool {

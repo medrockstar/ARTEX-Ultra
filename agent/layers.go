@@ -88,6 +88,11 @@ var attackLayerCatalog = []attackLayer{
 	{Layer: "ai-ml-surface", Intent: "the target's own AI/LLM features, if any", Probes: []string{
 		"prompt injection (direct & via retrieved/stored content), system-prompt & tool-schema leak",
 		"abuse of the model's tools/functions to reach data or actions; model/data extraction; RAG poisoning"}, BeyondHuman: true},
+	{Layer: "ad-lateral", Intent: "the identity & trust plane once a foothold exists (enumerate and PROVE, never persist)", Probes: []string{
+		"AD enumeration: users/groups/ACLs/SPNs/trusts/delegation; find the shortest path to Domain Admin",
+		"Kerberoast / AS-REP roast → crack OFFLINE as proof; abuse constrained/unconstrained/RBCD delegation",
+		"credential reuse & pass-the-hash/ticket DEMONSTRATED against an in-scope host; ADCS ESC misconfig to a privileged cert",
+		"proof only — show the escalation path; never install an implant, beacon or persistence"}, BeyondHuman: true},
 }
 
 func (t *ToolSet) attackLayersTool() actool.CoreTool {
