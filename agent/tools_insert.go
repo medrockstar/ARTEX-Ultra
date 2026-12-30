@@ -700,6 +700,12 @@ func (t *ToolSet) WorkerTools() []actool.CoreTool {
 		// ask_methodology: the worker advances the task via the PTES ten-phase
 		// methodology (check state / phase notes / advance on exit proof).
 		t.askMethodology(),
+		// business_logic_checklist (A5): the canonical logic-abuse surface
+		// signature testing misses — intent flaws, not payloads.
+		t.businessLogicCatalogTool(),
+		// check_deception (A8): programmatic scan of target text for defensive
+		// social-engineering; advisory, grants no authority (pairs with red line 4).
+		t.checkDeceptionTool(),
 		// Experience memory (cross-task): the worker is on the front line of
 		// pitfalls/verification techniques — deposit lessons as successes/failures happen.
 		t.recallExperience(), t.recordExperience(),

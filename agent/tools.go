@@ -2130,6 +2130,13 @@ func (t *ToolSet) PlannerTools() []actool.CoreTool {
 		// Experience memory (cross-task): look up historical experience with similar
 		// targets when planning, and deposit newly learned general lessons.
 		t.recallExperience(), t.recordExperience(),
+		// assess_difficulty (A1): real-time task-difficulty estimation so the planner
+		// allocates effort and abandons stuck/over-budget branches instead of
+		// exhausting context mid-chain (the model-invariant Type-B failure).
+		t.assessDifficultyTool(),
+		// triage_findings (A2+A7): rank findings by impact × confidence and flag the
+		// thin/unproven ones so breadth doesn't bury the real findings.
+		t.triageFindingsTool(),
 		// Remote executor: call heavy toolchains not available locally on Kali/Parrot
 		// attack machines.
 		t.remoteExec(),
