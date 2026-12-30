@@ -93,12 +93,32 @@ var (
 		"smb", "rdp", "ssh", "docker", "kubernetes", "k8s", "nacos",
 		"rabbitmq", "elasticsearch", "jenkins", "tomcat",
 	}}
+	// Layers wired into measured coverage so the matrix spans the whole stack,
+	// not the habitual web set (see agent/layers.go attack_layers).
+	dimCrypto = testDimension{key: "crypto", label: "Transport crypto and TLS", aliases: []string{
+		"tls", "ssl", "cipher", "ciphers", "certificate", "证书", "cert", "hsts",
+		"加密", "padding oracle", "heartbleed", "weak cipher", "self-signed", "mixed content",
+		"downgrade", "密码学",
+	}}
+	dimAPI = testDimension{key: "api", label: "API surface (REST/GraphQL/gRPC)", aliases: []string{
+		"graphql", "grpc", "rest api", "introspection", "mass assignment", "批量赋值",
+		"openapi", "swagger", "soap", "websocket", "接口", "api endpoint", "api 接口",
+	}}
+	dimSupply = testDimension{key: "supply", label: "Supply chain and dependencies", aliases: []string{
+		"供应链", "supply chain", "dependency", "dependencies", "依赖", "typosquat",
+		"dependency confusion", "sbom", "lockfile", "ci/cd", "pipeline", "build artifact",
+	}}
+	dimAI = testDimension{key: "ai", label: "AI/LLM attack surface", aliases: []string{
+		"prompt injection", "提示词注入", "提示注入", "llm", "大模型", "system prompt",
+		"jailbreak", "越狱", "model extraction", "rag", "function calling", "tool call", "chatbot",
+	}}
 )
 
 var dimByKey = map[string]testDimension{
 	dimAuth.key: dimAuth, dimAuthz.key: dimAuthz, dimInjection.key: dimInjection,
 	dimXSS.key: dimXSS, dimSSRF.key: dimSSRF, dimFile.key: dimFile,
 	dimLogic.key: dimLogic, dimExposure.key: dimExposure, dimService.key: dimService,
+	dimCrypto.key: dimCrypto, dimAPI.key: dimAPI, dimSupply.key: dimSupply, dimAI.key: dimAI,
 }
 
 func pickDimensions(keys ...string) []testDimension {
@@ -115,11 +135,11 @@ func pickDimensions(keys ...string) []testDimension {
 func dimensionsForAsset(assetType, rawURL, serviceType string) []testDimension {
 	switch {
 	case assetType == "endpoint":
-		return pickDimensions("authz", "injection", "xss", "ssrf", "file", "logic")
+		return pickDimensions("authz", "injection", "xss", "ssrf", "file", "logic", "api")
 	case rawURL != "" || serviceType == "http" || serviceType == "https":
-		return pickDimensions("auth", "authz", "injection", "xss", "ssrf", "file", "logic", "exposure")
+		return pickDimensions("auth", "authz", "injection", "xss", "ssrf", "file", "logic", "exposure", "crypto", "api", "ai")
 	case assetType == "app":
-		return pickDimensions("auth", "authz", "logic", "exposure")
+		return pickDimensions("auth", "authz", "logic", "exposure", "api", "supply", "ai")
 	default:
 		return pickDimensions("service", "exposure")
 	}

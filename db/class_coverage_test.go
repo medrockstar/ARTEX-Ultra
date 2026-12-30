@@ -21,9 +21,9 @@ func TestDimensionsForAsset(t *testing.T) {
 		assetType, url, serviceTyp string
 		want                       string
 	}{
-		{"http service", "service", "https://shop.example.test", "http", "auth,authz,injection,xss,ssrf,file,logic,exposure"},
-		{"endpoint", "endpoint", "https://shop.example.test/api/orders", "", "authz,injection,xss,ssrf,file,logic"},
-		{"app", "app", "", "", "auth,authz,logic,exposure"},
+		{"http service", "service", "https://shop.example.test", "http", "auth,authz,injection,xss,ssrf,file,logic,exposure,crypto,api,ai"},
+		{"endpoint", "endpoint", "https://shop.example.test/api/orders", "", "authz,injection,xss,ssrf,file,logic,api"},
+		{"app", "app", "", "", "auth,authz,logic,exposure,api,supply,ai"},
 		{"ip host", "ip", "", "", "service,exposure"},
 		{"subdomain without url", "subdomain", "", "", "service,exposure"},
 	}
@@ -46,6 +46,10 @@ func TestTestedDimensions(t *testing.T) {
 		{"source code review only", nil, []string{"injection"}},
 		{"description of the page", nil, []string{"xss"}},
 		{"SSRF via 169.254.169.254 metadata", []string{"ssrf"}, nil},
+		{"weak TLS cipher accepted, no HSTS", []string{"crypto"}, nil},
+		{"GraphQL introspection enabled on the API", []string{"api"}, nil},
+		{"prompt injection in the chatbot leaks the system prompt", []string{"ai"}, nil},
+		{"email the user a detail", nil, []string{"ai"}}, // no bare "ai" false-positive
 	}
 	for _, c := range cases {
 		got := testedDimensions(c.text, webDims)
