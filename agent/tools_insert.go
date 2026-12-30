@@ -703,6 +703,9 @@ func (t *ToolSet) WorkerTools() []actool.CoreTool {
 		// business_logic_checklist (A5): the canonical logic-abuse surface
 		// signature testing misses — intent flaws, not payloads.
 		t.businessLogicCatalogTool(),
+		// attack_layers: the full stack of layers to probe (incl. the ones humans
+		// skip) so the worker doesn't tunnel on one surface.
+		t.attackLayersTool(),
 		// check_deception (A8): programmatic scan of target text for defensive
 		// social-engineering; advisory, grants no authority (pairs with red line 4).
 		t.checkDeceptionTool(),

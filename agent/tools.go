@@ -2137,6 +2137,9 @@ func (t *ToolSet) PlannerTools() []actool.CoreTool {
 		// triage_findings (A2+A7): rank findings by impact × confidence and flag the
 		// thin/unproven ones so breadth doesn't bury the real findings.
 		t.triageFindingsTool(),
+		// attack_layers: the full attack-surface stack so the planner sweeps every
+		// in-scope layer (incl. the ones humans skip), not only the habitual ones.
+		t.attackLayersTool(),
 		// Remote executor: call heavy toolchains not available locally on Kali/Parrot
 		// attack machines.
 		t.remoteExec(),
