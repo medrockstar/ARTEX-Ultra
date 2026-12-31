@@ -18,6 +18,7 @@ import (
 
 	"github.com/Autumn-27/artex/agent"
 	"github.com/Autumn-27/artex/config"
+	"github.com/Autumn-27/artex/mcpserve"
 	"github.com/Autumn-27/artex/security/policy"
 	"github.com/Autumn-27/artex/selfupdate"
 	"github.com/Autumn-27/artex/server"
@@ -52,6 +53,13 @@ func main() {
 }
 
 func run() int {
+	// `artex mcp serve`: run the read-only MCP stdio facade instead of the HTTP
+	// server. Handled before credential isolation so the operator's API token can
+	// still be read from the environment. It opens no stores and starts no server.
+	if len(os.Args) >= 3 && os.Args[1] == "mcp" && os.Args[2] == "serve" {
+		return runMCPServe(os.Args[3:])
+	}
+
 	// Strip credentials from the process environment before anything else reads
 	// it: agent shell subprocesses inherit os.Environ() and would otherwise be
 	// able to dump the LLM key or DB DSN. The values stay reachable through
@@ -177,4 +185,30 @@ func shutdownContext(signalCtx context.Context) (context.Context, context.Cancel
 		}
 	}()
 	return ctx, shutdown
+}
+
+// runMCPServe serves the read-only MCP stdio facade. stdout carries the JSON-RPC
+// stream only — all diagnostics go to stderr so they never corrupt it.
+func runMCPServe(args []string) int {
+	fs := flag.NewFlagSet("mcp serve", flag.ContinueOnError)
+	api := fs.String("api", "http://127.0.0.1:8787", "base URL of the running ARTEX HTTP API")
+	token := fs.String("token", "", "API bearer token (falls back to ARTEX_API_TOKEN)")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	tok := *token
+	if tok == "" {
+		tok = os.Getenv("ARTEX_API_TOKEN")
+	}
+	if tok == "" {
+		fmt.Fprintln(os.Stderr, "artex mcp serve: no token (pass --token or set ARTEX_API_TOKEN); read-only API calls will be unauthorized")
+	}
+	backend := mcpserve.NewHTTPBackend(*api, tok)
+	srv := mcpserve.New("artex", version, backend)
+	fmt.Fprintf(os.Stderr, "artex mcp serve: read-only MCP facade over %s (stdio)\n", *api)
+	if err := srv.Serve(context.Background(), os.Stdin, os.Stdout); err != nil {
+		fmt.Fprintln(os.Stderr, "artex mcp serve:", err)
+		return 1
+	}
+	return 0
 }
