@@ -3,9 +3,11 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"sort"
 	"strings"
 
 	actool "github.com/Autumn-27/norma/tool"
+	"github.com/Autumn-27/artex/db"
 )
 
 // Exploit-chain catalog (operationalizes the second-order-chains attack layer,
@@ -55,9 +57,46 @@ var exploitChainCatalog = []exploitChain{
 	{Name: "adcs-esc-to-da", From: []string{"adcs", "certificate", "ad"}, Escalation: "misconfigured AD CS template (ESC1/ESC8…) → enroll a certificate for a privileged principal → authenticate as them", Impact: "privilege escalation to Domain Admin, demonstrated within scope", BeyondHuman: true},
 }
 
+// deriveChainHave normalizes a set of vuln-class strings into distinct, lowered,
+// trimmed trigger tokens for chain matching. Pure so it can be unit-tested
+// without the store.
+func deriveChainHave(classes []string) []string {
+	seen := map[string]bool{}
+	out := []string{}
+	for _, c := range classes {
+		c = strings.ToLower(strings.TrimSpace(c))
+		if c == "" || seen[c] {
+			continue
+		}
+		seen[c] = true
+		out = append(out, c)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// findingVulnClasses reads this task's confirmed findings and returns their
+// distinct vuln classes, so chain_playbook can compute in-play chains from what
+// was actually found instead of making the agent retype them.
+func (t *ToolSet) findingVulnClasses() []string {
+	f, err := t.ts.ListByKindWithSources(db.KindFinding, 500)
+	if err != nil {
+		return nil
+	}
+	classes := make([]string, 0, len(f))
+	for _, n := range f {
+		var p map[string]any
+		_ = json.Unmarshal(n.Payload, &p)
+		if vc, _ := p["vulnclass"].(string); vc != "" {
+			classes = append(classes, vc)
+		}
+	}
+	return deriveChainHave(classes)
+}
+
 func (t *ToolSet) chainPlaybookTool() actool.CoreTool {
-	return readTool("chain_playbook",
-		"Turn atomic findings into escalation chains — the beyond-human move: a low-severity finding is usually a step, not the end (SSRF alone is medium; SSRF→cloud metadata→creds→takeover is critical). Pass `have` — the vuln classes/layers you have already found or confirmed (e.g. ['ssrf','info-leak']) — and get the known chains you are one step away from completing, with the escalation step and worst-case impact. Omit `have` for the whole catalog. Guidance only: design, run and prove each step with evidence, within scope. Don't report an atomic finding before checking what it chains into.",
+	return t.readExpTool("chain_playbook",
+		"Turn atomic findings into escalation chains — the beyond-human move: a low-severity finding is usually a step, not the end (SSRF alone is medium; SSRF→cloud metadata→creds→takeover is critical). Pass `have` — the vuln classes/layers you have already found (e.g. ['ssrf','info-leak']) — and get the known chains you are one step away from completing, with the escalation step and worst-case impact. Omit `have` and it is derived automatically from this task's confirmed findings; with no findings yet, the whole catalog is returned. Guidance only: design, run and prove each step with evidence, within scope. Don't report an atomic finding before checking what it chains into.",
 		obj(map[string]any{
 			"have": map[string]any{
 				"type":        "array",
@@ -72,15 +111,25 @@ func (t *ToolSet) chainPlaybookTool() actool.CoreTool {
 				BeyondHumanOnly bool     `json:"beyond_human_only"`
 			}
 			_ = json.Unmarshal(in, &a)
-			out := filterChains(a.Have, a.BeyondHumanOnly)
+			have := a.Have
 			note := "push every chain you are one step from completing before reporting the atomic findings; chain across features and assets"
-			if len(a.Have) == 0 {
-				note = "full chain catalog — pass `have` with what you've found to see the chains you're closest to completing"
+			derived := false
+			if len(have) == 0 {
+				if fromFindings := t.findingVulnClasses(); len(fromFindings) > 0 {
+					have = fromFindings
+					derived = true
+					note = "derived from this task's confirmed findings (" + strings.Join(have, ", ") + "); push each in-play chain before treating a finding as final"
+				} else {
+					note = "no confirmed findings yet — full chain catalog; pass `have`, or come back once you have findings, to see the chains you're closest to completing"
+				}
 			}
+			out := filterChains(have, a.BeyondHumanOnly)
 			return jsonResult(map[string]any{
-				"chains": out,
-				"count":  len(out),
-				"note":   note,
+				"chains":  out,
+				"count":   len(out),
+				"have":    have,
+				"derived": derived,
+				"note":    note,
 			})
 		})
 }

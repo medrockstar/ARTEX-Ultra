@@ -63,3 +63,23 @@ func TestFilterChains(t *testing.T) {
 		}
 	}
 }
+
+func TestDeriveChainHave(t *testing.T) {
+	got := deriveChainHave([]string{"SSRF", " ssrf ", "", "Info-Leak", "sqli"})
+	want := []string{"info-leak", "sqli", "ssrf"} // deduped, lowered, trimmed, sorted
+	if len(got) != len(want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("got %v, want %v", got, want)
+		}
+	}
+	if len(deriveChainHave(nil)) != 0 || len(deriveChainHave([]string{"  ", ""})) != 0 {
+		t.Errorf("empty/blank input should derive nothing")
+	}
+	// Derived classes must actually drive the filter: having SSRF surfaces the cloud chain.
+	if got := filterChains(deriveChainHave([]string{"SSRF"}), false); len(got) == 0 {
+		t.Errorf("derived ssrf should surface at least the cloud-takeover chain")
+	}
+}
